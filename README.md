@@ -2,7 +2,7 @@
 
 ## Personalized Job Recommendation System for IT Students
 
-**IT Career Match** là hệ thống web hỗ trợ sinh viên Công nghệ Thông tin phân tích CV, xác định nhóm nghề nghiệp phù hợp và gợi ý công việc IT dựa trên kỹ năng, nội dung CV và Machine Learning. Hệ thống kết hợp **Natural Language Processing (NLP)**, **Machine Learning**, **Content-Based Recommendation** và **Learning Resource Recommendation**.
+**IT Career Match** là hệ thống web hỗ trợ sinh viên Công nghệ Thông tin phân tích CV, xác định nhóm nghề nghiệp phù hợp và gợi ý công việc IT dựa trên kỹ năng, nội dung CV và Machine Learning / NLP. Hệ thống kết hợp **Natural Language Processing (NLP)**, **Machine Learning**, **Multi-Signal Hybrid Ranking (TF-IDF + Semantic Embeddings)** và **Learning Resource Recommendation**.
 
 ---
 
@@ -19,22 +19,21 @@
 ### 🎓 Student (Sinh viên)
 
 #### 🔐 Authentication & Bảo mật
-- **Đăng ký/Đăng nhập/Đăng xuất** với password hashing (Werkzeug)
-- **Xác thực OTP qua email** (OTP 6 số, hết hạn 5 phút, giới hạn gửi lại 60s)
-- **Quên mật khẩu / Đặt lại mật khẩu** qua liên kết email (Brevo API)
-- **Session-based authentication** với role-based authorization (Student/Admin)
+- **Đăng ký / Đăng nhập / Đăng xuất** với password hashing **bcrypt** (tự động migrate các hash cũ sang `bcrypt` khi đăng nhập)
+- **Xác thực OTP qua email** (OTP 6 số, hết hạn **10 phút**, giới hạn gửi lại 60s)
+- **Quên mật khẩu / Đặt lại mật khẩu** qua liên kết email (Brevo API) kèm **HMAC-SHA256 password fingerprint** và chống dò tìm tài khoản (anti-enumeration)
+- **Session-based authentication** với role-based authorization (`Student` / `Admin`), bảo vệ **CSRF token**, **Rate Limiting** (`InMemoryRateLimiter`) và đăng xuất an toàn qua `POST /logout`
 
 #### 👤 Quản lý hồ sơ (Profile)
-- Xem và cập nhật: Họ tên, Ngày sinh, Ngành học, Trường ĐH, Năm tốt nghiệp, Giới thiệu bản thân
-- Avatar tự động từ chữ cái đầu email
-- Badge hiển thị vai trò (Sinh viên / Admin)
+- Xem và cập nhật đầy đủ thông tin: Họ tên, Ngày sinh, Số điện thoại, Địa chỉ, Ngành học, Trường ĐH, Năm tốt nghiệp, GPA, LinkedIn, GitHub, Portfolio (kiểm tra URL hợp lệ `http`/`https`), Giới thiệu bản thân (`bio`)
+- Quản lý danh sách kỹ năng cá nhân (multi-select từ bảng `skills`)
+- Avatar tự động từ chữ cái đầu email và badge hiển thị vai trò (`Sinh viên` / `Admin`)
 
 #### 📄 Phân tích CV (CV Analysis)
-- **Upload CV**: PDF, DOCX (tối đa 5MB) với drag & drop
-- **Nhập CV thủ công**: Dán text để AI trích xuất kỹ năng (fallback khi file lỗi)
-- **Trích xuất kỹ năng**: TF-IDF + Dictionary matching từ 1000+ kỹ năng IT
-- **Lưu trữ nhiều CV**: Quản lý, xem trước, xóa CV đã upload
-- **Xem kỹ năng đã trích xuất** từ mỗi CV
+- **Upload CV**: Hỗ trợ PDF (`pdfplumber` / `pypdf`) và DOCX (`python-docx`), tối đa `5MB`, kéo-thả file, chuẩn hóa tên file an toàn (`safe_upload_filename`)
+- **Nhập CV thủ công**: Dán nội dung CV trực tiếp để AI trích xuất kỹ năng (`parse_text.jinja`)
+- **Trích xuất & so khớp kỹ năng**: Dictionary matching kết hợp chuẩn hóa văn bản và Semantic Embeddings
+- **Lưu trữ nhiều CV**: Quản lý, xem chi tiết, tải hoặc xóa CV đã upload
 
 #### 🤖 Dự đoán nghề nghiệp (Career Prediction)
 - Phân loại CV thành **7 nhóm nghề**:
@@ -49,45 +48,46 @@
 - Accuracy: **83.64%** (46/55 test samples)
 
 #### 🎯 Gợi ý việc làm (Job Recommendation)
-- **Content-Based Filtering** với **Cosine Similarity** giữa CV skills và Job skills
-- **Career Category Bonus**: +30 điểm nếu nhóm nghề dự đoán trùng khớp
-- **Match Score** (0-100%): Kết hợp skill similarity + career bonus
+- **Multi-Signal Ranking Engine** (`ai/ranking.py`) kết hợp nhiều tín hiệu:
+  - **TF-IDF Cosine Similarity** (`30%`)
+  - **Exact Skill Jaccard** (`25%`)
+  - **Semantic Skill Matching** (`25%` — Sentence Transformers `paraphrase-multilingual-MiniLM-L12-v2`)
+  - **Career Category Match** (`10%`)
+  - **Recency** (`5%`) & **Salary Match** (`5%`)
 - Hiển thị chi tiết:
-  - Top-K việc làm phù hợp
-  - Match Score & Skill Match %
-  - **Matched Skills** (kỹ năng đã có)
-  - **Missing Skills** (kỹ năng còn thiếu)
-  - **Skill Gap Analysis** với giải thích chi tiết
+  - Top-K việc làm phù hợp (`RECOMMENDATIONS_TOP_K`, mặc định `5`)
+  - Match Score (0–100%)
+  - **Matched Skills** (kỹ năng đã có) & **Missing Skills** (kỹ năng còn thiếu)
+  - **Skill Gap Analysis** với phân tích chi tiết
   - **Recommendation Explanation** (tóm tắt lý do gợi ý)
 
-#### 📚 Tài nguyên học tập (Learning Resources) - **MỚI**
-- Gợi ý **khóa học/miễn phí** cho từng kỹ năng thiếu:
+#### 📚 Tài nguyên học tập (Learning Resources)
+- Gợi ý **khóa học/tài liệu miễn phí** cho từng kỹ năng còn thiếu:
   - freeCodeCamp, Coursera (audit), YouTube, Official Docs, GitHub
   - Hỗ trợ tiếng Anh & tiếng Việt
   - Đã curate 60+ kỹ năng IT phổ biến
-- **Learning Path** (Lộ trình học) tự động:
+- **Learning Path** (Lộ trình học) tự động theo thứ tự tiên quyết:
   - Phase 1: Cơ bản (Prerequisites)
   - Phase 2: Core Skills
   - Phase 3: Advanced / Integration
   - Ước lượng thời gian (tuần) cho từng phase
 
-#### 💬 Chatbot Tư vấn (IT Career Assistant) - **CẬP NHẬT UI**
-- Floating widget góc phải dưới
-- Hỗ trợ: Tìm hiểu nhóm nghề IT, kỹ năng cần thiết, lộ trình học tập
+#### 💬 Chatbot Tư vấn (IT Career Assistant)
+- Floating widget góc phải dưới, lưu lịch sử hội thoại theo người dùng (`chat_history`)
+- Trợ lý rule-based dựa trên knowledge base (`ai/chatbot/knowledge_base.json`): tìm hiểu nhóm nghề IT, kỹ năng cần thiết, lộ trình học tập
 - **Quick Reply Chips**: Viết CV IT, Học Backend, Học AI/ML, Phỏng vấn IT...
-- Header hiện đại: Avatar robot + Title/Subtitle + Nút đóng
-- Chat bubbles bo góc mềm mại, thanh cuộn mảnh 4px
+- Render markdown `**bold**` và xuống dòng an toàn qua DOM (chống XSS), hiển thị thông báo mời đăng nhập thân thiện khi chưa đăng nhập (`401`)
 - Nội dung chỉ mang tính tham khảo
 
 #### 🔍 Tìm kiếm việc làm (Job Search)
-- Tìm kiếm từ khóa (title, company, skills, description)
-- **Bộ lọc nâng cao**: Nhóm nghề, Địa điểm, Loại hình (Full-time/Part-time/Intern/Remote), Cấp bậc, Mức lương
+- Tìm kiếm từ khóa (`title`, `company`, `skills`, `description`)
+- **Bộ lọc nâng cao**: Nhóm nghề, Địa điểm, Loại hình (`Full-time` / `Part-time` / `Intern` / `Remote`), Cấp bậc, Mức lương
 - Sắp xếp: Mới nhất, Match Score, Lương
-- Phân trang, lưu việc làm yêu thích (Favourites)
+- Phân trang (`JOBS_PER_PAGE = 9`), lưu việc làm yêu thích (`Favourites`)
 
 #### 📋 Đơn ứng tuyển (Applications)
 - Nộp đơn với CV đã upload
-- Theo dõi trạng thái: Chờ duyệt / Đã nhận / Đã từ chối
+- Theo dõi trạng thái: `Pending` / `Accepted` / `Rejected` / `Withdrawn`
 - Xem chi tiết đơn ứng tuyển
 
 ---
@@ -96,44 +96,41 @@
 
 #### 📊 Dashboard Admin
 - **Thống kê tổng quan**: Users, Jobs, Applications, New Users (7 ngày)
-- Biểu đồ: User mới theo tuần/tháng, Jobs theo Category/Location
-- Thao tác nhanh: Đăng tin, Quản lý users, Duyệt đơn, Báo cáo, Xuất CSV/Excel
+- Thao tác nhanh: Đăng tin, Quản lý users, Duyệt đơn, Báo cáo, Xuất CSV
 
 #### 👥 Quản lý Users
-- Danh sách có tìm kiếm, lọc (Role: Student/Admin, Status: Verified/Unverified)
-- Xem chi tiết: Profile, Skills, CVs, Applications, Favourites
-- **Tạo user mới** (Admin có thể tạo cả Admin khác)
-- **Sửa user**: Thông tin, Role, Major, Verified status
-- **Đổi Role** Student ↔ Admin (Admin không tự hạ quyền/xóa chính mình)
-- **Xóa user** (có xác nhận, bảo vệ dữ liệu liên quan)
+- Danh sách có tìm kiếm, lọc theo Role (`Student` / `Admin`) và Status (`Verified` / `Unverified`), phân trang
+- Xem chi tiết user (`/admin/users/<id>`): Profile, Skills, CVs
+- **Đổi Role** `Student ↔ Admin` (chặn Admin tự hạ quyền chính mình)
+- **Xóa user** (có xác nhận, chặn Admin tự xóa chính mình, bảo vệ dữ liệu liên quan)
 
 #### 💼 Quản lý Tin tuyển dụng (Jobs)
-- CRUD đầy đủ: Tạo, Sửa, Xem, Xóa, Toggle Active/Inactive
-- Form kỹ năng: Checkbox multi-select từ database skills
-- Lọc: Active/Inactive/All
+- CRUD đầy đủ: Tạo, Sửa, Xem, Xóa, Toggle Active/Inactive (`/jobs/admin*`)
+- Form kỹ năng: Checkbox multi-select đã loại trùng lặp từ bảng `skills`
+- Lọc: Active / Inactive / All
 
 #### 📝 Quản lý Đơn ứng tuyển
-- Duyệt/Từ chối đơn (Pending → Accepted/Rejected)
-- Lọc theo trạng thái
-- Xem CV ứng viên, thông tin việc làm
+- Lọc theo trạng thái, phân trang
+- Xem chi tiết đơn qua modal (`GET /admin/applications/<id>`): thông tin CV, kỹ năng và job ứng tuyển
+- Cập nhật trạng thái (`Pending` / `Accepted` / `Rejected` / `Withdrawn`)
 
 #### 📈 Báo cáo & Phân tích (Analytics)
-- Jobs theo Category / Location / Level / Job Type / Month
-- Applications theo Status / Month
-- Top Skills được yêu cầu
-- Career Distribution
-- User Growth
+- Thống kê Jobs theo Category / Location / Level / Job Type
+- Thống kê Applications theo Status / Month
+- Top Skills được yêu cầu vs nguồn cung kỹ năng từ sinh viên
 
 #### ⚙️ Cài đặt hệ thống (Settings)
-- **Email (Brevo)**: API Key, Sender Email, Sender Name
-- **Hệ thống**: Site Name, Maintenance Mode, Default Language, Max File Upload, Session Timeout
-- **AI/ML**: Model Version, Confidence Threshold, Top-K Recommendations, Enable Career Bonus, Bonus Points
-- Lưu vào database, áp dụng ngay không cần restart
+- **Email (Brevo)**: `BREVO_API_KEY` (ẩn giá trị khi GET để bảo mật), `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
+- **Hệ thống & AI/ML (allowlisted keys)**: `SITE_NAME`, `SITE_DESCRIPTION`, `JOBS_PER_PAGE`, `RECOMMENDATIONS_TOP_K`, `MAX_FILE_SIZE_MB`, `ENABLE_RECOMMENDATIONS`, `ENABLE_CHATBOT`, `ENABLE_SKILL_GAP`
+- Lưu vào database (`settings`), áp dụng ngay không cần restart
+- **Danger Zone**: Xóa cache recommendations (`POST /admin/danger/clear-recommendations`) hoặc lịch sử chatbot (`POST /admin/danger/clear-chat-history`)
 
 #### 📤 Xuất dữ liệu (Export)
-- **Excel**: `IT_Career_Match_Admin_Data.xlsx` (Users, Jobs, Applications, Recommendations)
-- **CSV riêng biệt**: Users, Jobs
-- **Bảo mật**: Không xuất password, password hash
+- **CSV riêng biệt** với bảo vệ chống CSV Formula Injection (`sanitize_csv_cell`):
+  - Users (`/admin/export/users`)
+  - Jobs (`/admin/export/jobs`)
+  - Applications (`/admin/export/applications`)
+- **Bảo mật**: Không xuất password hoặc password hash
 
 ---
 
@@ -183,23 +180,23 @@ Model Evaluation
 ## 🎯 Recommendation Algorithm
 
 ```text
-Student CV
+Student CV / Profile Skills
     ↓
-Extract Skills (TF-IDF + Dictionary)
+Extract & Normalize Skills (Dictionary + Preprocessing)
     ↓
-Career Prediction (Logistic Regression)
+Career Prediction (TF-IDF + Logistic Regression)
     ↓
-Load Job Database
+Load Active Jobs from PostgreSQL
     ↓
-TF-IDF Vectorization (Job skills)
+Multi-Signal Scoring (ai/ranking.py):
+  • TF-IDF Cosine Similarity     (0.30)
+  • Exact Skill Jaccard          (0.25)
+  • Semantic Skill Similarity    (0.25 - paraphrase-multilingual-MiniLM-L12-v2)
+  • Career Category Match        (0.10)
+  • Recency                      (0.05)
+  • Salary Match                 (0.05)
     ↓
-Cosine Similarity (CV skills vs Job skills)
-    ↓
-Career Category Bonus (+30 if match)
-    ↓
-Match Score = Skill Similarity + Career Bonus
-    ↓
-Job Ranking → Top-K
+Job Ranking → Top-K + Skill Gap & Learning Path
 ```
 
 ### Skill Gap Analysis
@@ -219,87 +216,85 @@ Job Ranking → Top-K
 ## 🏗️ System Architecture
 
 ```text
-Web Browser (HTML5 / CSS3 / Bootstrap 5 / JavaScript ES6 / Jinja2)
+Web Browser (HTML5 / CSS3 / Bootstrap 5.3 / Dark Mode / Vanilla JS ES6 / Jinja2)
                          |
                          v
-                   Flask Backend (Blueprints)
+      Flask Backend (Blueprints + CSRF / Security Headers / Rate Limiter)
                          |
           +--------------+--------------+
           |              |              |
           v              v              v
       PostgreSQL    CV Processing    AI / ML Module
-      Database      PDF / DOCX       TF-IDF + Logistic Regression
-                    Text Extraction  Career Classification
-                    Skill Extraction |
-                                          v
-                                 Recommendation Engine
-                                 Content-Based Filtering
-                                 Cosine Similarity
-                                 Match Score / Skill Gap
-                                 Recommendation Explanation
-                                 Learning Resources
+    (psycopg3 +     (pdfplumber /    TF-IDF + Logistic Regression
+     psycopg_pool)   pypdf / docx)   Sentence Transformers + FAISS
+                                        |
+                                        v
+                               Multi-Signal Ranking Engine
+                               Skill Gap & Explanation
 ```
 
 ---
 
 ## 🗄️ Database (PostgreSQL)
 
-**Bảng chính:**
+**Các bảng chính:**
 ```text
-users                 - Tài khoản (email, password_hash, role, is_verified)
-student_profiles      - Hồ sơ (full_name, dob, major, university, graduation_year, bio)
-cvs                   - CV (filename, filepath, extracted_text, extracted_skills JSON, created_at)
+users                 - Tài khoản (user_id, email, password_hash, role, is_verified, otp_code, ...)
+student_profiles      - Hồ sơ (profile_id, user_id, full_name, date_of_birth, major, bio, avatar,
+                               phone, address, university, graduation_year, gpa,
+                               linkedin, github, portfolio, created_at, updated_at)
+cvs                   - CV đã upload/nhập (cv_id, user_id, filename, filepath, extracted_text, extracted_skills, ...)
 skills                - Danh mục kỹ năng (skill_id, skill_name, category)
-student_skills        - Kỹ năng user (user_id, skill_id, proficiency)
-jobs                  - Tin tuyển dụng (title, company, location, category, level, salary, description, requirements, benefits, status)
+student_skills        - Kỹ năng của sinh viên (user_id, skill_id, proficiency)
+jobs                  - Tin tuyển dụng (job_id, title, company, location, category, level, salary, ..., updated_at)
 job_skills            - Kỹ năng yêu cầu việc làm (job_id, skill_id, is_required)
 recommendations       - Kết quả gợi ý (user_id, job_id, match_score, skill_match, career_match, matched_skills, missing_skills, explanation)
 favourites            - Việc làm yêu thích (user_id, job_id)
-applications          - Đơn ứng tuyển (user_id, job_id, cv_id, status, applied_at)
-admin_settings        - Cài đặt hệ thống (key, value, description)
+applications          - Đơn ứng tuyển (user_id, job_id, cv_id, status, applied_at, updated_at)
+chat_history          - Lịch sử hội thoại chatbot theo user
+user_preferences      - Tùy chọn cá nhân của người dùng
+settings              - Cài đặt hệ thống lưu trong database
 ```
 
 ---
 
-## 🎨 UI/UX Features (v1.5 - Latest)
+## 🎨 UI/UX & Frontend Features
 
-### Sidebar Navigation
+### Sidebar & App Shell
 - **3-Zone Layout**: Sidebar (fixed) + Header (sticky) + Main Content
-- **Collapse/Expand**: Toggle button với smooth transition (260px ↔ 72px)
-- **State Persistence**: localStorage, default EXPANDED, anti-flicker script
-- **Custom Dark Scrollbar**: 4px width, `rgba(255,255,255,0.15)` thumb
-- **No Horizontal Scroll**: `overflow-x: hidden` trên sidebar & nav
-- **Collapsed State**: Centered icons, `display:none` labels, tooltip titles, repositioned toggle (right:-12px, border-radius:50%), centered footer avatar/logout
-- **Responsive**: Mobile drawer (<992px), backdrop overlay
+- **Collapse/Expand**: Toggle button với smooth transition (`260px ↔ 72px`)
+- **State Persistence**: `localStorage`, default EXPANDED, anti-flicker script
+- **Dark Mode**: Nút chuyển giao diện sáng/tối (`[data-theme-toggle]`), lưu `icm-theme` vào `localStorage` và áp dụng `[data-theme="dark"]` không giật nháy khi tải trang
+- **Custom Scrollbar & No Horizontal Scroll**: `overflow-x: hidden` trên sidebar & nav
+- **Responsive**: Mobile drawer (`<992px`) kèm backdrop overlay
 
 ### Chatbot Widget
 - Floating button (bottom-right), animated open/close
-- **Header**: Flex layout (Avatar+Title left | Close right), online status dot
-- **Messages**: Clean white bg, modern chat bubbles (`#f1f5f9`, radius 16px, max-width 85%), bot avatar 28px
-- **Fixed Indentation Bug**: `white-space: normal` (không còn `pre-wrap`)
-- **Thin Scrollbar**: 4px, `rgba(0,0,0,0.15)`
-- **Quick Reply Chips**: `flex-wrap: wrap`, pill shape (9999px), 12.5px font, không bị cắt mép
+- **Header**: Flex layout (Avatar + Title bên trái | Close bên phải), online status dot
+- **Messages**: Chat bubbles bo góc (`16px`), tự động phân tích markdown an toàn (chống XSS)
+- **Quick Reply Chips**: `flex-wrap: wrap`, pill shape (`9999px`), không bị cắt mép
 
-### Alert System
-- Standardized Bootstrap 5 alerts với **inline SVG close button (16px)**
-- Global CSS safeguard: `.alert .btn-close { width: 16px !important; height: 16px !important; }`
-- Applied across 12 templates (auth, dashboard, admin, CV, profile)
+### Alert System & Security UX
+- Standardized Bootstrap 5 alerts với **inline SVG close button (`16px`)**
+- Auto-inject `X-CSRFToken` trong `static/js/pro-ui.js` cho các `fetch` requests cùng origin
+- Trang lỗi tùy chỉnh thân thiện (`403`, `404`, `500`)
 
 ### Dashboard Cards
-- Student Dashboard: 3-column layout (Profile, Skills, CV) với `.card.h-100`
-- Proper `.card-header` + `.card-body` structure
-- Flash messages at top of content area
+- Student Dashboard: bố cục 3 cột (Profile, Skills, CV) với `.card.h-100`
+- Flash messages hiển thị gọn ở đầu vùng nội dung chính
 
 ---
 
-## 🐳 Docker & Docker Compose
+## 🐳 Docker & Docker Compose (PostgreSQL)
+
+File `docker-compose.yml` cung cấp container **PostgreSQL 16** (`postgres:16`, container `it-career-match-db`, database `it_career_match`, port host **`5433`** → container `5432`) phục vụ phát triển và kiểm thử cục bộ.
 
 ### Requirements
 - Git
-- Docker Desktop (Engine running)
+- Docker Desktop (Engine đang chạy)
 - Docker Compose (built-in)
 
-### Run with Docker Compose
+### Khởi chạy PostgreSQL với Docker Compose
 
 **1. Clone repository**
 ```bash
@@ -316,33 +311,34 @@ Copy-Item .env.example .env
 # macOS / Linux
 cp .env.example .env
 ```
-Mở `.env` và điền các giá trị thực tế (không dùng mẫu cho production).
+Cập nhật `.env` với thông số PostgreSQL (`postgresql://postgres:<password>@localhost:5433/it_career_match`), `SECRET_KEY`, và `BREVO_API_KEY` (tùy chọn khi phát triển local).
 
-**3. Build và khởi chạy**
+**3. Khởi chạy PostgreSQL container**
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 **4. Kiểm tra & Logs**
 ```bash
 docker compose ps
-docker compose logs -f
-docker compose logs -f <service>  # Xem log 1 service
+docker compose logs -f postgres
 ```
 
-**5. Truy cập ứng dụng**
+**5. Áp dụng schema fixes (nếu DB vừa khởi tạo)**
+```bash
+python scripts/migrate_schema_fixes.py
 ```
-http://localhost:5000
+
+**6. Chạy Flask app local**
+```bash
+python app.py
 ```
-(Port tùy cấu hình `ports` trong `compose.yaml`)
+Truy cập ứng dụng tại: `http://127.0.0.1:5000` (port có thể cấu hình qua biến môi trường `PORT`, mặc định `debug=False` và bật debug bằng `FLASK_DEBUG=1`).
 
 ### Docker Commands Cheatsheet
 ```bash
-# Khởi động
+# Khởi động PostgreSQL
 docker compose up -d
-
-# Build lại + chạy
-docker compose up -d --build
 
 # Kiểm tra container
 docker compose ps
@@ -357,7 +353,7 @@ docker compose down
 docker compose down -v
 ```
 
-> ⚠️ **Lưu ý data**: PostgreSQL dùng Docker volume. `down` không xóa volume. Chỉ dùng `down -v` khi chắc chắn muốn reset database.
+> ⚠️ **Lưu ý data**: PostgreSQL dùng Docker volume `postgres_data`. `docker compose down` không xóa volume. Chỉ dùng `docker compose down -v` khi chắc chắn muốn reset database.
 
 ---
 
@@ -365,42 +361,52 @@ docker compose down -v
 
 ```text
 IT-Career-Match/
-├── app.py                      # Flask app factory
+├── app.py                      # Entry point (PORT, FLASK_DEBUG)
+├── config.py                   # App Config (Development / Production / Testing)
+├── docker-compose.yml          # PostgreSQL 16 service (port 5433)
 ├── requirements.txt
 ├── README.md
-├── Dockerfile
-├── compose.yaml
-├── .dockerignore
+├── AI_MODULES.md
+├── DEVELOPMENT.md
+├── test_ui_comprehensive.py    # Script kiểm thử UI/routes toàn diện
 ├── .env.example
 ├── .gitignore
-├── ai/                         # AI/ML Modules
+├── ai/                         # AI/ML & Chatbot Modules
 │   ├── __init__.py
 │   ├── career_classifier.py    # Logistic Regression + TF-IDF
 │   ├── cv_parser.py            # PDF/DOCX text extraction
 │   ├── embeddings_cache.py     # Skill embeddings cache
 │   ├── explanation.py          # Recommendation explanations
-│   ├── learning_resources.py   # Learning resource recommender (NEW)
+│   ├── learning_resources.py   # Learning resource & path recommender
 │   ├── match_score.py          # Match score calculator
-│   ├── ranking.py              # Job ranking logic
+│   ├── ranking.py              # Multi-signal ranking engine
 │   ├── recommender.py          # Main recommendation engine
 │   ├── skill_extractor.py      # Skill extraction from text
 │   ├── skill_gap.py            # Skill gap analysis
-│   ├── skill_matcher.py        # Hybrid skill matching
-│   └── text_preprocessing.py   # Text cleaning, tokenization
+│   ├── skill_matcher.py        # Hybrid semantic skill matching
+│   ├── text_preprocessing.py   # Text cleaning, tokenization
+│   └── chatbot/
+│       ├── __init__.py
+│       ├── engine.py           # Rule-based chatbot engine
+│       └── knowledge_base.json # IT career Q&A knowledge base
 ├── app/
+│   ├── __init__.py             # Flask app factory, headers, CSRF, filters
 │   └── routes/                 # Flask Blueprints
 │       ├── __init__.py
 │       ├── admin.py            # Admin routes
 │       ├── auth.py             # Auth routes
 │       ├── chatbot.py          # Chatbot API
 │       ├── cv.py               # CV routes
-│       ├── jobs.py             # Job search/routes
+│       ├── jobs.py             # Job search & admin job CRUD routes
 │       └── profile.py          # Profile routes
 ├── database/
-│   └── database.py             # PostgreSQL connection pool
+│   ├── __init__.py
+│   ├── connection_pool.py      # psycopg3 + psycopg_pool connection pool
+│   └── database.py             # Database queries & helpers
 ├── data/
 │   ├── career_dataset.csv
 │   ├── career_ml_dataset.csv
+│   ├── career_preprocessed.csv
 │   ├── jobs.csv
 │   └── seed_jobs.py
 ├── models/
@@ -408,62 +414,74 @@ IT-Career-Match/
 │   ├── tfidf_vectorizer.joblib
 │   ├── skill_embeddings.npy
 │   └── skill_names.json
+├── scripts/
+│   ├── migrate_schema.py
+│   ├── migrate_schema_fixes.py # Schema migration for profiles/jobs/applications
+│   └── rotate_secrets.py
+├── utils/
+│   ├── email_utils.py          # Brevo email & OTP sender
+│   ├── file_utils.py           # File upload handling
+│   └── security.py             # CSRF, rate limiter, HTML/CSV sanitization, URL/token checks
 ├── static/
 │   ├── css/
-│   │   ├── pro-ui.css          # Main design system
+│   │   ├── pro-ui.css          # Main design system + Dark Mode
 │   │   └── chatbot.css         # Chatbot widget styles
 │   └── js/
-│       ├── main.js
-│       ├── pro-ui.js           # Sidebar, toggle, utils
+│       ├── pro-ui.js           # Sidebar, theme toggle, CSRF fetch helper
 │       ├── auth.js
-│       └── chatbot.js          # Chatbot logic
+│       └── chatbot.js          # Safe DOM chatbot UI
 ├── templates/
-│   ├── base.html
+│   ├── base.jinja
+│   ├── index.jinja             # Landing page
 │   ├── layouts/
-│   │   ├── auth.html           # Auth pages layout
-│   │   ├── dashboard.html      # Dashboard layout (3-zone)
-│   │   └── public.html         # Public pages layout
+│   │   ├── auth.jinja          # Auth pages layout
+│   │   ├── dashboard.jinja     # Dashboard layout (3-zone)
+│   │   └── public.jinja        # Public pages layout
 │   ├── components/
-│   │   ├── app_header.html     # Top header
-│   │   ├── app_sidebar.html    # Sidebar nav
-│   │   ├── chatbot.html        # Chatbot widget
-│   │   ├── page_header.html
-│   │   └── ui_macros.html      # Jinja2 macros
+│   │   ├── app_header.jinja    # Top header + theme toggle
+│   │   ├── app_sidebar.jinja   # Sidebar nav
+│   │   ├── chatbot.jinja       # Chatbot widget
+│   │   ├── page_header.jinja
+│   │   └── ui_macros.jinja     # Jinja2 macros
 │   ├── admin/                  # Admin templates
-│   │   ├── dashboard.html
-│   │   ├── users.html
-│   │   ├── add_user.html
-│   │   ├── edit_user.html
-│   │   ├── user_detail.html
-│   │   ├── jobs.html
-│   │   ├── job_form.html
-│   │   ├── applications.html
-│   │   ├── analytics.html
-│   │   └── settings.html
-│   ├── dashboard.html          # Student dashboard
-│   ├── profile.html
-│   ├── edit_profile.html
-│   ├── upload_cv.html
-│   ├── parse_text.html         # Manual CV input
-│   ├── my_cvs.html
-│   ├── view_cv.html
-│   ├── recommendations.html    # Job recommendations
-│   ├── gap_analysis.html       # Skill gap detail
-│   ├── jobs.html
-│   ├── job_detail.html
-│   ├── my_favourites.html
-│   ├── my_applications.html
-│   ├── login.html
-│   ├── register.html
-│   ├── forgot_password.html
-│   ├── reset_password.html
-│   ├── verify_otp.html
+│   │   ├── dashboard.jinja
+│   │   ├── users.jinja
+│   │   ├── user_detail.jinja
+│   │   ├── jobs.jinja
+│   │   ├── job_form.jinja
+│   │   ├── applications.jinja
+│   │   ├── analytics.jinja
+│   │   └── settings.jinja
+│   ├── dashboard.jinja         # Student dashboard
+│   ├── edit_profile.jinja
+│   ├── upload_cv.jinja
+│   ├── parse_text.jinja        # Manual CV input
+│   ├── my_cvs.jinja
+│   ├── view_cv.jinja
+│   ├── recommendations.jinja   # Job recommendations
+│   ├── gap_analysis.jinja      # Skill gap detail
+│   ├── jobs.jinja
+│   ├── job_detail.jinja
+│   ├── my_favourites.jinja
+│   ├── my_applications.jinja
+│   ├── login.jinja
+│   ├── register.jinja
+│   ├── forgot_password.jinja
+│   ├── reset_password.jinja
+│   ├── verify_otp.jinja
 │   └── errors/
-│       ├── 404.html
-│       └── 500.html
+│       ├── 403.jinja
+│       ├── 404.jinja
+│       └── 500.jinja
 ├── uploads/                    # CV uploads (gitignored)
 └── tests/
-    └── test_recommendation_fix.py
+    ├── conftest.py
+    ├── test_career_classifier.py
+    ├── test_cv_upload.py
+    ├── test_qa_fixes.py
+    ├── test_recommendation_fix.py
+    ├── test_skill_extractor.py
+    └── test_skill_gap.py
 ```
 
 ---
@@ -472,13 +490,13 @@ IT-Career-Match/
 
 | Category | Stack |
 |---|---|
-| **Backend** | Python 3.10+, Flask, PostgreSQL, psycopg2, Gunicorn |
-| **Machine Learning** | scikit-learn, pandas, NumPy, TF-IDF, Logistic Regression, Cosine Similarity, joblib |
-| **CV Processing** | pypdf (PDF), python-docx (DOCX) |
-| **Frontend** | HTML5, CSS3 (Custom Properties), Bootstrap 5.3, Bootstrap Icons, Vanilla JS ES6, Jinja2 |
-| **Email** | Brevo (Sendinblue) API |
-| **Export** | openpyxl (Excel), csv |
-| **Dev/Deploy** | Git, GitHub, Docker, Docker Compose, Render |
+| **Backend** | Python 3.10+, Flask 3+, PostgreSQL 16, psycopg3, psycopg-pool, Gunicorn |
+| **Machine Learning & NLP** | scikit-learn, sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`), faiss-cpu, pandas, NumPy, TF-IDF, Logistic Regression, Cosine Similarity, joblib |
+| **CV Processing** | pdfplumber, pypdf, python-docx |
+| **Security** | bcrypt, CSRF Protection (`csrf_token` / `X-CSRFToken`), `InMemoryRateLimiter`, HTML/Markdown & CSV sanitization |
+| **Frontend** | HTML5, CSS3 (Custom Properties + Dark Mode), Bootstrap 5.3, Bootstrap Icons, Vanilla JS ES6, Jinja2 |
+| **Email & Export** | Brevo (Sendinblue) API (`sib-api-v3-sdk`), csv, openpyxl |
+| **Testing & DevOps** | pytest, Git, GitHub, Docker Compose, Render |
 
 ---
 
@@ -486,7 +504,7 @@ IT-Career-Match/
 
 ### Prerequisites
 - Python 3.10+
-- PostgreSQL 14+ running locally
+- PostgreSQL 14+ (hoặc chạy PostgreSQL 16 qua `docker compose up -d`)
 
 ### Steps
 ```bash
@@ -510,51 +528,73 @@ pip install -r requirements.txt
 # Tạo secret key:
 python -c "import secrets; print(secrets.token_hex(32))"
 
-# 5. Run
+# 5. Schema migration (khi khởi tạo DB lần đầu)
+python scripts/migrate_schema_fixes.py
+
+# 6. Run (PORT mặc định 5000, debug=False mặc định; thêm FLASK_DEBUG=1 khi cần debug)
 python app.py
 ```
 Mở: `http://127.0.0.1:5000`
 
 ---
 
+## 🧪 Testing & QA Verification
+
+Dự án đi kèm bộ test tự động bằng `pytest` (kiểm thử unit, tích hợp route, bảo mật và AI/ML) và script kiểm thử UI/routes toàn diện:
+
+```bash
+# Chạy toàn bộ unit & integration tests
+.venv\Scripts\python.exe -m pytest -v
+
+# Chạy kiểm thử toàn diện UI & HTTP routes (khi server hoặc app context sẵn sàng)
+.venv\Scripts\python.exe test_ui_comprehensive.py
+```
+
+Kết quả kiểm thử sau đợt QA & Security Hardening gần nhất:
+- `pytest -v`: **111 passed, 0 failed** (1 warning).
+- `test_ui_comprehensive.py`: **21/21 pages passed**, **0 errors / 0 critical issues**.
+
+---
+
 ## 🔒 Security
 
-- ✅ Password hashing (Werkzeug `generate_password_hash`/`check_password_hash`)
-- ✅ Session-based authentication với secure cookies
-- ✅ Role-based authorization (Student/Admin decorators)
-- ✅ Admin route protection (`@admin_required`)
-- ✅ OTP email verification (5min expiry, 60s resend cooldown)
-- ✅ File validation: Extension (PDF/DOCX), Size (5MB), Secure filename
-- ✅ Environment variables cho secrets (`.env` gitignored)
-- ✅ Không export password/hash trong Admin Export
-- ✅ SQL parameterized queries (psycopg2)
+- ✅ **Password hashing với `bcrypt`** (tự động nâng cấp hash cũ khi người dùng đăng nhập)
+- ✅ **CSRF Protection** toàn cục (`csrf_token` trong form và `X-CSRFToken` trong `fetch` headers)
+- ✅ **HTTP Security Headers** (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`)
+- ✅ **Rate Limiting** (`InMemoryRateLimiter`) cho các luồng nhạy cảm (đăng nhập, đăng ký, OTP, quên mật khẩu, chatbot)
+- ✅ **Session-based authentication** với role-based authorization (`Student` / `Admin`), `@admin_required`, và đăng xuất qua `POST /logout`
+- ✅ **OTP & Password Reset an toàn**: OTP 6 số hết hạn **10 phút**, cooldown gửi lại 60s; token reset dùng **HMAC-SHA256 `password_fingerprint`** (không nhúng `password_hash`) và không tiết lộ sự tồn tại của email
+- ✅ **Input & Output Sanitization**: `sanitize_html`, `render_safe_markdown`, kiểm tra URL `http`/`https` (`is_safe_http_url`), chống CSV Formula Injection (`sanitize_csv_cell`) khi Admin export
+- ✅ **File validation**: Kiểm tra định dạng (`PDF`/`DOCX`), giới hạn dung lượng (`5MB`), chuẩn hóa tên file an toàn (`safe_upload_filename`)
+- ✅ **SQL Parameterized Queries** với `psycopg3` và connection pool (`psycopg_pool`)
+- ✅ **Custom Error Pages** (`403`, `404`, `500`) không rò rỉ stack trace cho người dùng cuối
 
 ---
 
 ## ⚠️ Current Limitations
 
-- Dataset ML nhỏ (275 samples), một số class ít data (AI/ML: 15, Cybersecurity: 19)
-- Skill Extraction chủ yếu dictionary-based (chưa dùng NER/Transformer)
-- Recommendation: Content-based only (chưa có Collaborative/Hybrid)
-- Render Free tier: Cold start ~30-60s, sleep sau 15p idle
-- Cần persistent storage cho file uploads & database khi production
-- Chưa có automated testing / CI/CD pipeline
+- Dataset ML phân loại nghề còn nhỏ (275 samples), một số class ít data (`AI/ML`: 15, `Cybersecurity`: 19)
+- Skill Extraction vẫn dựa nhiều vào từ điển kỹ năng (chưa dùng NER/Transformer chuyên biệt)
+- Chưa có Collaborative Filtering dựa trên hành vi nhiều người dùng thực tế
+- Render Free tier: Cold start ~30-60s, sleep sau 15 phút idle
+- Cần persistent storage bên ngoài cho file CV uploads khi deploy multi-instance
+- Chưa thiết lập CI/CD pipeline tự động (GitHub Actions)
 
 ---
 
 ## 🔮 Future Development
 
 - [ ] REST API cho frontend SPA / mobile
-- [ ] Semantic Embeddings (Sentence Transformers / BERT)
-- [ ] Transformer-based NLP cho skill extraction
-- [ ] Collaborative Filtering + Hybrid Recommendation
+- [x] Semantic Embeddings (Sentence Transformers `paraphrase-multilingual-MiniLM-L12-v2`)
+- [ ] Transformer-based NLP / NER cho skill extraction
+- [ ] Collaborative Filtering + Hybrid Recommendation nâng cao
 - [ ] Job API Integration (LinkedIn, VietnamWorks, TopCV...)
 - [ ] CV Scoring & ATS Optimization
-- [ ] Learning Path Recommendation nâng cao
-- [ ] Skill / Course Recommendation personalization
-- [ ] Advanced Admin Analytics (charts, cohorts)
+- [ ] Learning Path Recommendation nâng cao & cá nhân hóa theo tiến độ
+- [ ] Advanced Admin Analytics (interactive charts, cohorts)
 - [ ] Cloud File Storage (AWS S3, Cloudinary)
-- [ ] Automated Testing (pytest) + CI/CD (GitHub Actions)
+- [x] Automated Testing (`pytest` — 111 tests)
+- [ ] CI/CD Pipeline (GitHub Actions)
 - [ ] Chatbot RAG (truy xuất real-time jobs/skills từ DB)
 
 ---
