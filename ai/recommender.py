@@ -44,8 +44,10 @@ def _load_models() -> bool:
             logger.warning(f"TF-IDF vectorizer not found at {tfidf_path}")
             _tfidf = None
 
-        # Use CareerClassifier singleton for career predictions
+        # Use CareerClassifier singleton for career predictions (load from disk first)
         _career_classifier = get_classifier()
+        if not _career_classifier.is_fitted:
+            _career_classifier.load()
         if _career_classifier.is_fitted:
             logger.info("Career classifier loaded successfully")
         else:

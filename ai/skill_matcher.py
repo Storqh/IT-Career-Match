@@ -46,11 +46,14 @@ class SkillMatcher:
         self._is_initialized = False
 
     def _load_embedding_model(self):
-        """Lazy load the sentence transformer model."""
+        """Lazy load the sentence transformer model (prefer local cache to avoid network stalls)."""
         if self._model is None:
             try:
                 from sentence_transformers import SentenceTransformer
-                self._model = SentenceTransformer(self.embedding_model_name)
+                try:
+                    self._model = SentenceTransformer(self.embedding_model_name, local_files_only=True)
+                except Exception:
+                    self._model = SentenceTransformer(self.embedding_model_name)
                 logger.info(f"Loaded embedding model: {self.embedding_model_name}")
             except ImportError:
                 logger.warning("sentence-transformers not installed, semantic matching disabled")

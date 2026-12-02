@@ -83,14 +83,14 @@
                 <!-- Description -->
                 <div class="mb-4">
                     <h5 class="fw-bold mb-3"><i class="bi bi-file-text me-2"></i>Mô tả công việc</h5>
-                    <div class="job-description">{{ job.description | safe }}</div>
+                    <div class="job-description">{{ job.description | sanitize_html }}</div>
                 </div>
 
                 <!-- Requirements -->
                 {% if job.requirements %}
                 <div class="mb-4">
                     <h5 class="fw-bold mb-3"><i class="bi bi-checklist me-2"></i>Yêu cầu</h5>
-                    <div class="job-requirements">{{ job.requirements | safe }}</div>
+                    <div class="job-requirements">{{ job.requirements | sanitize_html }}</div>
                 </div>
                 {% endif %}
 
@@ -98,7 +98,7 @@
                 {% if job.benefits %}
                 <div class="mb-4">
                     <h5 class="fw-bold mb-3"><i class="bi bi-gift me-2"></i>Quyền lợi</h5>
-                    <div class="job-benefits">{{ job.benefits | safe }}</div>
+                    <div class="job-benefits">{{ job.benefits | sanitize_html }}</div>
                 </div>
                 {% endif %}
 
@@ -174,7 +174,7 @@
                                     <!-- Career alignment -->
                                     {% if recommendation.explanation.career_alignment %}
                                     <div class="mb-3 p-2 rounded border-start border-primary border-4">
-                                        {{ recommendation.explanation.career_alignment | safe }}
+                                        {{ recommendation.explanation.career_alignment | render_markdown }}
                                     </div>
                                     {% endif %}
 
@@ -443,11 +443,12 @@ function submitApplication() {
     .then(res => res.json())
     .then(data => {
         if (data.success) {
-            alert(data.message);
+            if (window.ICMToast) window.ICMToast(data.message, 'success');
             bootstrap.Modal.getInstance(document.getElementById('applyModal')).hide();
-            location.reload();
+            setTimeout(() => location.reload(), 600);
         } else {
-            alert(data.message);
+            if (window.ICMToast) window.ICMToast(data.message || 'Ứng tuyển thất bại', 'error');
+            else alert(data.message);
         }
     });
 }

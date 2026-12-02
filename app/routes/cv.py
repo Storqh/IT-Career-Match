@@ -1,7 +1,7 @@
 """
 CV routes - Upload, parse, recommendations, gap analysis
 """
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort, jsonify
+from flask import Blueprint, current_app, render_template, request, redirect, url_for, flash, session, abort, jsonify
 from functools import wraps
 from pathlib import Path
 import os
@@ -21,6 +21,7 @@ from ai.skill_extractor import extract_skills
 from ai.recommender import recommend_jobs_for_user
 from ai.skill_gap import analyze_skill_gap
 from utils.file_utils import allowed_file, extract_text_from_file, validate_file
+from utils.security import safe_upload_filename
 
 cv_bp = Blueprint("cv", __name__)
 
@@ -42,7 +43,8 @@ def upload_cv():
     user_id = session["user_id"]
 
     if request.method == "GET":
-        return render_template("upload_cv.jinja")
+        cvs = get_user_cvs(user_id)
+        return render_template("upload_cv.jinja", cvs=cvs)
 
     if "cv_file" not in request.files:
         flash("Không có file được tải lên", "error")
@@ -56,10 +58,11 @@ def upload_cv():
         flash(error_msg, "error")
         return redirect(url_for("cv.upload_cv"))
 
-    # Save file with unique name to avoid overwriting
-    from werkzeug.utils import secure_filename
-    original_filename = secure_filename(file.filename)
-    name, ext = os.path.splitext(original_filename)
+    # Save file with unique name to avoid overwriting while preserving extension
+    original_filename, ext = safe_upload_filename(
+        file.filename, current_app.config.get("ALLOWED_EXTENSIONS", {"pdf", "docx"})
+    )
+    name, _ = os.path.splitext(original_filename)
     unique_filename = f"{name}_{uuid.uuid4().hex[:8]}{ext}"
 
     upload_folder = Path(__file__).parent.parent.parent / "uploads" / str(user_id)

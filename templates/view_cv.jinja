@@ -27,6 +27,7 @@
                     </a>
                     <form method="POST" action="{{ url_for('cv.delete_cv_route', cv_id=cv.cv_id) }}" class="d-inline"
                           onsubmit="return confirm('Xoá CV này? Hành động không thể hoàn tác.')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-outline-danger">
                             <i class="bi bi-trash me-1"></i>Xoá
                         </button>
@@ -65,7 +66,7 @@
                     <a href="{{ url_for('cv.recommendations') }}" class="btn btn-primary">
                         <i class="bi bi-magic me-1"></i>Xem gợi ý việc làm
                     </a>
-                    <button class="btn btn-outline-success" onclick="copySkills()">
+                    <button type="button" class="btn btn-outline-success" onclick="copySkills(event)">
                         <i class="bi bi-clipboard me-1"></i>Copy skills
                     </button>
                 </div>
@@ -159,22 +160,39 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
-function copySkills() {
-    const skills = {{ cv.extracted_skills | tojson }};
-    navigator.clipboard.writeText(skills.join(', '))
-        .then(() => {
-            const btn = event.target.closest('button');
-            const original = btn.innerHTML;
-            btn.innerHTML = '<i class="bi bi-check me-1"></i>Đã copy!';
-            btn.classList.remove('btn-outline-success');
-            btn.classList.add('btn-success');
-            setTimeout(() => {
-                btn.innerHTML = original;
-                btn.classList.remove('btn-success');
-                btn.classList.add('btn-outline-success');
-            }, 2000);
+function copySkills(e) {
+    const btn = e && e.currentTarget ? e.currentTarget : document.querySelector('button[onclick*="copySkills"]');
+    const skills = {{ (cv.extracted_skills or []) | tojson }};
+    const text = skills.join(', ');
+
+    const onCopied = () => {
+        if (!btn) return;
+        const original = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check me-1"></i>Đã copy!';
+        btn.classList.remove('btn-outline-success');
+        btn.classList.add('btn-success');
+        setTimeout(() => {
+            btn.innerHTML = original;
+            btn.classList.remove('btn-success');
+            btn.classList.add('btn-outline-success');
+        }, 2000);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+            window.ICMToast?.('Không thể copy tự động trên trình duyệt này.', 'error');
         });
+    } else {
+        const area = document.createElement('textarea');
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+        onCopied();
+    }
 }
 </script>
 {% endblock %}

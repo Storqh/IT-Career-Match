@@ -72,7 +72,7 @@ def dashboard():
 @admin_required
 def users():
     """User management list."""
-    page = request.args.get("page", 1, type=int)
+    page = max(1, request.args.get("page", 1, type=int))
     per_page = 20
     role_filter = request.args.get("role", "all")
     status_filter = request.args.get("status", "all")
@@ -104,8 +104,15 @@ def user_detail(user_id):
     if not user:
         abort(404)
 
-    from database.database import get_student_profile, get_user_cvs, get_user_applications, get_user_favourites
+    from database.database import (
+        get_student_profile,
+        get_student_skills,
+        get_user_cvs,
+        get_user_applications,
+        get_user_favourites,
+    )
     profile = get_student_profile(user_id)
+    skills = get_student_skills(user_id)
     cvs = get_user_cvs(user_id)
     applications = get_user_applications(user_id)
     favourites = get_user_favourites(user_id)
@@ -113,6 +120,7 @@ def user_detail(user_id):
     return render_template("admin/user_detail.jinja",
         user=user,
         profile=profile,
+        skills=skills,
         cvs=cvs,
         applications=applications,
         favourites=favourites
@@ -174,7 +182,7 @@ def admin_jobs_list():
 @admin_required
 def applications():
     """All applications management."""
-    page = request.args.get("page", 1, type=int)
+    page = max(1, request.args.get("page", 1, type=int))
     per_page = 20
     status_filter = request.args.get("status", "all")
 
@@ -211,6 +219,34 @@ def update_application_status(app_id):
     update_application_status(app_id, new_status)
 
     return jsonify({"success": True, "status": new_status})
+
+
+@admin_bp.route("/applications/<int:app_id>")
+@admin_required
+def application_detail_api(app_id):
+    """Get application details (AJAX)."""
+    application = get_application_by_id(app_id)
+    if not application:
+        return jsonify({"success": False, "message": "Không tìm thấy đơn ứng tuyển"}), 404
+
+    applied_at = application.get("applied_at")
+    return jsonify({
+        "success": True,
+        "application": {
+            "application_id": application["application_id"],
+            "user_id": application["user_id"],
+            "email": application["email"],
+            "job_id": application["job_id"],
+            "job_title": application["job_title"],
+            "company": application["company"],
+            "location": application.get("location") or "",
+            "cv_id": application.get("cv_id"),
+            "cv_filename": application.get("cv_filename") or "",
+            "cover_letter": application.get("cover_letter") or "",
+            "status": application["status"],
+            "applied_at": applied_at.strftime("%d/%m/%Y %H:%M") if applied_at else "",
+        },
+    })
 
 
 # =========================================================
@@ -299,19 +335,75 @@ def export_applications():
 # System Settings
 # =========================================================
 
+ALLOWED_SETTINGS_KEYS = {
+    "BREVO_SENDER_EMAIL",
+    "BREVO_SENDER_NAME",
+    "SITE_NAME",
+    "SITE_DESCRIPTION",
+    "JOBS_PER_PAGE",
+    "RECOMMENDATIONS_TOP_K",
+    "MAX_FILE_SIZE_MB",
+}
+BOOLEAN_SETTINGS_KEYS = {
+    "ENABLE_RECOMMENDATIONS",
+    "ENABLE_CHATBOT",
+    "ENABLE_SKILL_GAP",
+}
+
+
 @admin_bp.route("/settings", methods=["GET", "POST"])
 @admin_required
 def settings():
     """System settings."""
-    if request.method == "GET":
-        from database.database import get_settings
-        settings = get_settings()
-        return render_template("admin/settings.jinja", settings=settings)
+    from database.database import get_settings, update_setting
 
-    # POST - Update settings
-    from database.database import update_setting
-    for key, value in request.form.items():
-        update_setting(key, value)
+    if request.method == "GET":
+        current_settings = get_settings()
+        has_brevo_api_key = bool(current_settings.get("BREVO_API_KEY"))
+        safe_settings = {k: v for k, v in current_settings.items() if k != "BREVO_API_KEY"}
+        return render_template(
+            "admin/settings.jinja",
+            settings=safe_settings,
+            has_brevo_api_key=has_brevo_api_key,
+        )
+
+    # POST - Update whitelisted settings only
+    for key in ALLOWED_SETTINGS_KEYS:
+        if key in request.form:
+            update_setting(key, request.form.get(key, "").strip())
+
+    brevo_key = request.form.get("BREVO_API_KEY", "").strip()
+    if brevo_key:
+        update_setting("BREVO_API_KEY", brevo_key)
+
+    for bool_key in BOOLEAN_SETTINGS_KEYS:
+        update_setting(bool_key, "true" if request.form.get(bool_key) else "false")
 
     flash("Cài đặt đã được cập nhật", "success")
     return redirect(url_for("admin.settings"))
+
+
+@admin_bp.route("/danger/clear-chat-history", methods=["POST"])
+@admin_required
+def clear_chat_history_route():
+    """Clear all chatbot history entries."""
+    from database.database import clear_all_chat_history
+    deleted = clear_all_chat_history()
+    return jsonify({
+        "success": True,
+        "deleted": deleted,
+        "message": f"Đã xoá {deleted} tin nhắn lịch sử chatbot.",
+    })
+
+
+@admin_bp.route("/danger/clear-recommendations", methods=["POST"])
+@admin_required
+def clear_recommendations_route():
+    """Clear all cached AI recommendations."""
+    from database.database import clear_all_recommendations
+    deleted = clear_all_recommendations()
+    return jsonify({
+        "success": True,
+        "deleted": deleted,
+        "message": f"Đã xoá {deleted} gợi ý AI.",
+    })

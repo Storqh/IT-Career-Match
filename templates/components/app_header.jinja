@@ -28,8 +28,12 @@
         {% endblock %}
     </div>
 
-    <!-- Right: Notifications, User menu -->
+    <!-- Right: Theme toggle, Notifications, User menu -->
     <div class="header-right">
+        <button type="button" class="btn btn-icon btn-ghost" data-theme-toggle aria-label="Chuyển chế độ sáng/tối" title="Chế độ tối">
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
+        </button>
+
         <!-- Notifications -->
         <div class="dropdown">
             <button class="btn btn-icon btn-ghost notification-btn" id="notificationsDropdown"
@@ -105,9 +109,12 @@
                 {% endif %}
                 <li><hr class="dropdown-divider"></li>
                 <li>
-                    <a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}">
-                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Đăng xuất
-                    </a>
+                    <form method="POST" action="{{ url_for('auth.logout') }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="dropdown-item text-danger">
+                            <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Đăng xuất
+                        </button>
+                    </form>
                 </li>
             </ul>
         </div>

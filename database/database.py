@@ -4,13 +4,32 @@ Uses connection pool for production-ready connection management.
 """
 import bcrypt
 import secrets
-from datetime import datetime, timedelta
-from typing import Optional, List, Dict, Any
+from datetime import datetime, timedelta, timezone
+from typing import Optional, List, Dict, Any, Set
 from contextlib import contextmanager
 
 import psycopg.sql as sql
 
 from database.connection_pool import get_cursor, get_connection, check_db_connection
+from utils.security import sanitize_csv_cell
+
+
+ALLOWED_PROFILE_COLUMNS = {
+    "full_name", "phone", "address", "university", "major",
+    "graduation_year", "gpa", "linkedin", "github", "portfolio",
+    "bio", "date_of_birth", "avatar",
+}
+
+ALLOWED_JOB_COLUMNS = {
+    "title", "company", "location", "category", "job_type", "level",
+    "salary_min", "salary_max", "description", "requirements",
+    "benefits", "status",
+}
+
+
+def _utc_now_naive() -> datetime:
+    """Return current UTC datetime without tzinfo to match naive PG TIMESTAMP columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 # =========================================================
@@ -53,7 +72,7 @@ def create_user(email: str, password_hash: str, role: str, otp: str, otp_expires
             INSERT INTO users (email, password, password_hash, role, otp_code, otp_expires, is_verified, created_at)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING user_id
-        """, (email.lower(), password_hash, password_hash, role, otp, otp_expires, False, datetime.utcnow()))
+        """, (email.lower(), password_hash, password_hash, role, otp, otp_expires, False, _utc_now_naive()))
         return cur.fetchone()["user_id"]
 
 
@@ -75,7 +94,7 @@ def verify_otp(email: str, otp_input: str) -> tuple[bool, str]:
     if not user["otp_code"] or not user["otp_expires"]:
         return False, "Mã OTP đã hết hạn hoặc không tồn tại. Yêu cầu gửi lại."
 
-    if datetime.utcnow() > user["otp_expires"]:
+    if _utc_now_naive() > user["otp_expires"]:
         return False, "Mã OTP đã hết hạn. Yêu cầu gửi lại."
 
     if user["otp_code"] != otp_input:
@@ -126,6 +145,8 @@ def delete_user(user_id: int):
 def get_users_paginated(page: int = 1, per_page: int = 20, role: str = None,
                         verified: bool = None, search: str = None) -> Dict:
     """Get paginated users with filters."""
+    page = max(1, int(page or 1))
+    per_page = max(1, int(per_page or 20))
     offset = (page - 1) * per_page
 
     where_clauses = []
@@ -210,38 +231,34 @@ def get_student_profile(user_id: int) -> Optional[Dict]:
 
 
 def upsert_student_profile(user_id: int, data: Dict):
-    """Insert or update student profile."""
+    """Insert or update student profile without mutating caller's dict."""
+    filtered = {k: v for k, v in data.items() if k in ALLOWED_PROFILE_COLUMNS}
+    if not filtered:
+        return
+
     with get_cursor(commit=True) as cur:
-        # Check if exists
         cur.execute("SELECT user_id FROM student_profiles WHERE user_id = %s", (user_id,))
         exists = cur.fetchone()
 
         if exists:
-            # Update
-            fields = []
-            values = []
-            for key, value in data.items():
-                if value is not None:
-                    fields.append(f"{key} = %s")
-                    values.append(value)
-
-            if fields:
-                values.append(user_id)
-                cur.execute(f"""
-                    UPDATE student_profiles SET {', '.join(fields)}, updated_at = NOW()
-                    WHERE user_id = %s
-                """, values)
+            assignments = [
+                sql.SQL("{} = %s").format(sql.Identifier(key))
+                for key in filtered
+            ]
+            assignments.append(sql.SQL("updated_at = NOW()"))
+            values = list(filtered.values()) + [user_id]
+            query = sql.SQL("UPDATE student_profiles SET {} WHERE user_id = %s").format(
+                sql.SQL(", ").join(assignments)
+            )
+            cur.execute(query, values)
         else:
-            # Insert
-            data["user_id"] = user_id
-            columns = list(data.keys())
-            placeholders = ", ".join(["%s"] * len(columns))
-            values = list(data.values())
-
-            cur.execute(f"""
-                INSERT INTO student_profiles ({', '.join(columns)}, created_at, updated_at)
-                VALUES ({placeholders}, NOW(), NOW())
-            """, values)
+            insert_data = {"user_id": user_id, **filtered}
+            cols = [sql.Identifier(col) for col in insert_data.keys()]
+            placeholders = [sql.Placeholder() for _ in insert_data]
+            query = sql.SQL(
+                "INSERT INTO student_profiles ({}, created_at, updated_at) VALUES ({}, NOW(), NOW())"
+            ).format(sql.SQL(", ").join(cols), sql.SQL(", ").join(placeholders))
+            cur.execute(query, list(insert_data.values()))
 
 
 # =========================================================
@@ -249,9 +266,17 @@ def upsert_student_profile(user_id: int, data: Dict):
 # =========================================================
 
 def get_all_skills() -> List[Dict]:
-    """Get all skills ordered by name."""
+    """Get distinct skills (case-insensitive deduplication) ordered alphabetically."""
     with get_cursor() as cur:
-        cur.execute("SELECT skill_id, skill_name FROM skills ORDER BY skill_name")
+        cur.execute("""
+            SELECT skill_id, skill_name
+            FROM (
+                SELECT DISTINCT ON (LOWER(skill_name)) skill_id, skill_name
+                FROM skills
+                ORDER BY LOWER(skill_name), skill_id
+            ) dedup
+            ORDER BY LOWER(skill_name)
+        """)
         return _dict_row(cur)
 
 
@@ -340,6 +365,8 @@ def clear_student_skills(user_id: int):
 
 def get_jobs_paginated(page: int = 1, per_page: int = 9, filters: Dict = None) -> Dict:
     """Get paginated jobs with filters. Uses psycopg.sql for safe query composition."""
+    page = max(1, int(page or 1))
+    per_page = max(1, int(per_page or 9))
     offset = (page - 1) * per_page
     filters = filters or {}
 
@@ -432,33 +459,30 @@ def get_job_by_id(job_id: int) -> Optional[Dict]:
 
 def create_job(data: Dict) -> int:
     """Create new job, return job_id."""
+    filtered = {k: v for k, v in data.items() if k in ALLOWED_JOB_COLUMNS}
     with get_cursor(commit=True) as cur:
-        columns = list(data.keys())
-        placeholders = ", ".join(["%s"] * len(columns))
-        values = list(data.values())
-
-        cur.execute(f"""
-            INSERT INTO jobs ({', '.join(columns)}, created_at, updated_at)
-            VALUES ({placeholders}, NOW(), NOW())
-            RETURNING job_id
-        """, values)
+        cols = [sql.Identifier(col) for col in filtered.keys()]
+        placeholders = [sql.Placeholder() for _ in filtered]
+        query = sql.SQL(
+            "INSERT INTO jobs ({}, created_at, updated_at) VALUES ({}, NOW(), NOW()) RETURNING job_id"
+        ).format(sql.SQL(", ").join(cols), sql.SQL(", ").join(placeholders))
+        cur.execute(query, list(filtered.values()))
         return cur.fetchone()["job_id"]
 
 
 def update_job(job_id: int, data: Dict):
     """Update job."""
+    filtered = {k: v for k, v in data.items() if k in ALLOWED_JOB_COLUMNS}
+    if not filtered:
+        return
     with get_cursor(commit=True) as cur:
-        fields = []
-        values = []
-        for key, value in data.items():
-            if value is not None:
-                fields.append(f"{key} = %s")
-                values.append(value)
-
-        if fields:
-            fields.append("updated_at = NOW()")
-            values.append(job_id)
-            cur.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE job_id = %s", values)
+        assignments = [sql.SQL("{} = %s").format(sql.Identifier(key)) for key in filtered]
+        assignments.append(sql.SQL("updated_at = NOW()"))
+        values = list(filtered.values()) + [job_id]
+        query = sql.SQL("UPDATE jobs SET {} WHERE job_id = %s").format(
+            sql.SQL(", ").join(assignments)
+        )
+        cur.execute(query, values)
 
 
 def update_job_status(job_id: int, status: str):
@@ -555,7 +579,7 @@ def create_cv(user_id: int, filename: str, file_path: str, raw_text: str,
             INSERT INTO cvs (user_id, filename, file_path, raw_text, extracted_skills, created_at)
             VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING cv_id
-        """, (user_id, filename, file_path, raw_text, extracted_skills, datetime.utcnow()))
+        """, (user_id, filename, file_path, raw_text, extracted_skills, _utc_now_naive()))
         return cur.fetchone()["cv_id"]
 
 
@@ -607,7 +631,7 @@ def create_recommendation(user_id: int, job_id: int, match_score: float,
             RETURNING id
         """, (
             user_id, job_id, match_score, skill_match, career_match,
-            reason, datetime.utcnow(),
+            reason, _utc_now_naive(),
         ))
         return cur.fetchone()["id"]
 
@@ -616,6 +640,13 @@ def clear_user_recommendations(user_id: int) -> int:
     """Delete all recommendations for a user."""
     with get_cursor(commit=True) as cur:
         cur.execute("DELETE FROM recommendations WHERE user_id = %s", (user_id,))
+        return cur.rowcount
+
+
+def clear_all_recommendations() -> int:
+    """Delete all AI recommendations across all users."""
+    with get_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM recommendations")
         return cur.rowcount
 
 
@@ -662,7 +693,7 @@ def add_favourite(user_id: int, job_id: int):
             INSERT INTO favourites (user_id, job_id, created_at)
             VALUES (%s, %s, %s)
             ON CONFLICT (user_id, job_id) DO NOTHING
-        """, (user_id, job_id, datetime.utcnow()))
+        """, (user_id, job_id, _utc_now_naive()))
 
 
 def remove_favourite(user_id: int, job_id: int):
@@ -670,6 +701,13 @@ def remove_favourite(user_id: int, job_id: int):
     with get_cursor(commit=True) as cur:
         cur.execute("DELETE FROM favourites WHERE user_id = %s AND job_id = %s",
                     (user_id, job_id))
+
+
+def get_user_favourite_job_ids(user_id: int) -> Set[int]:
+    """Get set of job_ids favourited by a user."""
+    with get_cursor() as cur:
+        cur.execute("SELECT job_id FROM favourites WHERE user_id = %s", (user_id,))
+        return {row["job_id"] for row in cur.fetchall()}
 
 
 def get_user_favourites(user_id: int) -> List[Dict]:
@@ -706,7 +744,7 @@ def create_application(user_id: int, job_id: int, cv_id: int = None,
             INSERT INTO applications (user_id, job_id, cv_id, cover_letter, status, applied_at)
             VALUES (%s, %s, %s, %s, 'pending', %s)
             RETURNING application_id
-        """, (user_id, job_id, cv_id, cover_letter, datetime.utcnow()))
+        """, (user_id, job_id, cv_id, cover_letter, _utc_now_naive()))
         return cur.fetchone()["application_id"]
 
 
@@ -734,6 +772,8 @@ def update_application_status(app_id: int, status: str):
 
 def get_applications_paginated(page: int = 1, per_page: int = 20, status: str = None) -> Dict:
     """Get paginated applications (admin view)."""
+    page = max(1, int(page or 1))
+    per_page = max(1, int(per_page or 20))
     offset = (page - 1) * per_page
 
     where_clauses = []
@@ -963,7 +1003,14 @@ def save_chat_message(user_id: int, message: str, is_bot: bool = False):
         cur.execute("""
             INSERT INTO chat_history (user_id, message, is_bot, created_at)
             VALUES (%s, %s, %s, %s)
-        """, (user_id, message, is_bot, datetime.utcnow()))
+        """, (user_id, message, is_bot, _utc_now_naive()))
+
+
+def clear_all_chat_history() -> int:
+    """Delete all chat history entries across all users."""
+    with get_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM chat_history")
+        return cur.rowcount
 
 
 def get_chat_history(user_id: int, limit: int = 50) -> List[Dict]:
@@ -999,12 +1046,25 @@ def update_setting(key: str, value: str):
             ON CONFLICT (setting_key) DO UPDATE SET
                 setting_value = EXCLUDED.setting_value,
                 updated_at = EXCLUDED.updated_at
-        """, (key, value, datetime.utcnow()))
+        """, (key, value, _utc_now_naive()))
 
 
 # =========================================================
 # Export Functions
 # =========================================================
+
+def _write_sanitized_csv(rows: List[Dict], fieldnames: List[str]) -> str:
+    """Serialize rows to CSV while neutralizing spreadsheet formula injection."""
+    import csv
+    import io
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=fieldnames)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: sanitize_csv_cell(v) for k, v in row.items()})
+    return output.getvalue()
+
 
 def export_users_csv() -> str:
     """Export users to CSV string."""
@@ -1016,13 +1076,10 @@ def export_users_csv() -> str:
         """)
         rows = _dict_row(cur)
 
-    import csv
-    import io
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=["user_id", "email", "role", "is_verified", "created_at", "last_login"])
-    writer.writeheader()
-    writer.writerows(rows)
-    return output.getvalue()
+    return _write_sanitized_csv(
+        rows,
+        ["user_id", "email", "role", "is_verified", "created_at", "last_login"],
+    )
 
 
 def export_jobs_csv() -> str:
@@ -1036,15 +1093,14 @@ def export_jobs_csv() -> str:
         """)
         rows = _dict_row(cur)
 
-    import csv
-    import io
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=["job_id", "title", "company", "location", "category",
-                                                 "job_type", "level", "salary_min", "salary_max",
-                                                 "status", "created_at"])
-    writer.writeheader()
-    writer.writerows(rows)
-    return output.getvalue()
+    return _write_sanitized_csv(
+        rows,
+        [
+            "job_id", "title", "company", "location", "category",
+            "job_type", "level", "salary_min", "salary_max",
+            "status", "created_at",
+        ],
+    )
 
 
 def export_applications_csv() -> str:
@@ -1060,14 +1116,10 @@ def export_applications_csv() -> str:
         """)
         rows = _dict_row(cur)
 
-    import csv
-    import io
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=["application_id", "email", "job_title", "company",
-                                                 "status", "applied_at", "cv_id"])
-    writer.writeheader()
-    writer.writerows(rows)
-    return output.getvalue()
+    return _write_sanitized_csv(
+        rows,
+        ["application_id", "email", "job_title", "company", "status", "applied_at", "cv_id"],
+    )
 
 
 # =========================================================
@@ -1087,7 +1139,10 @@ def ensure_default_skills():
 
 
 if __name__ == "__main__":
-    # Test connection
+    from dotenv import load_dotenv
+    from database.connection_pool import close_db_pool
+
+    load_dotenv()
     print("Testing database connection...")
     if check_db_connection():
         print("✓ Database connected")
@@ -1102,5 +1157,6 @@ if __name__ == "__main__":
 
             cur.execute("SELECT COUNT(*) as count FROM skills")
             print(f"Skills: {cur.fetchone()['count']}")
+        close_db_pool()
     else:
         print("✗ Database connection failed")

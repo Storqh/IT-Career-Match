@@ -74,7 +74,12 @@
 
         <!-- Required Skills -->
         {% if gap.required_skills %}
-        {{ content_card('Kỹ năng BẮT BUỘC (' ~ gap.required_skills|length ~ ')', 'Các kỹ năng việc làm yêu cầu bắt buộc. Hãy ưu tiên học những skill còn thiếu.', '') }}
+        <div class="card card-bordered-primary mb-4">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Kỹ năng BẮT BUỘC ({{ gap.required_skills|length }})</h5>
+                <small class="text-muted">Các kỹ năng việc làm yêu cầu bắt buộc. Hãy ưu tiên học những skill còn thiếu.</small>
+            </div>
+            <div class="card-body">
         {% for detail in gap.required_skills %}
         <div class="card card-bordered-{% if detail.status.value == 'has' %}success{% elif detail.status.value == 'partial' %}warning{% else %}danger{% endif %} mb-3">
             <div class="card-body">
@@ -132,12 +137,18 @@
             </div>
         </div>
         {% endfor %}
-        {{ content_card('', '', '') }}
+            </div>
+        </div>
         {% endif %}
 
         <!-- Preferred Skills -->
         {% if gap.preferred_skills %}
-        {{ content_card('Kỹ năng ƯU TIÊN (' ~ gap.preferred_skills|length ~ ')', 'Các kỹ năng ưu tiên (không bắt buộc). Có thêm sẽ là lợi thế lớn.', '') }}
+        <div class="card card-bordered-primary mb-4">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Kỹ năng ƯU TIÊN ({{ gap.preferred_skills|length }})</h5>
+                <small class="text-muted">Các kỹ năng ưu tiên (không bắt buộc). Có thêm sẽ là lợi thế lớn.</small>
+            </div>
+            <div class="card-body">
         {% for detail in gap.preferred_skills %}
         <div class="card card-bordered-{% if detail.status.value == 'has' %}success{% elif detail.status.value == 'partial' %}warning{% else %}danger{% endif %} mb-3">
             <div class="card-body">
@@ -188,12 +199,18 @@
             </div>
         </div>
         {% endfor %}
-        {{ content_card('', '', '') }}
+            </div>
+        </div>
         {% endif %}
 
         <!-- Missing Skills Summary (Priority Order) -->
         {% if gap.missing_skills_by_priority %}
-        {{ content_card('Kỹ năng THIẾU - Theo thứ tự ưu tiên (' ~ gap.missing_skills_by_priority|length ~ ')', 'Dưới đây là các kỹ năng bạn còn thiếu, sắp xếp theo độ quan trọng (yêu cầu JD + nhu cầu thị trường).', '') }}
+        <div class="card card-bordered-primary mb-4">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Kỹ năng THIẾU - Theo thứ tự ưu tiên ({{ gap.missing_skills_by_priority|length }})</h5>
+                <small class="text-muted">Dưới đây là các kỹ năng bạn còn thiếu, sắp xếp theo độ quan trọng (yêu cầu JD + nhu cầu thị trường).</small>
+            </div>
+            <div class="card-body">
         <div class="d-flex flex-wrap gap-2 mb-3">
             {% for skill in gap.missing_skills_by_priority %}
             {% set detail = None %}
@@ -259,23 +276,34 @@
             </div>
         </div>
         {% endif %}
-        {{ content_card('', '', '') }}
+            </div>
+        </div>
         {% endif %}
 
         <!-- Extra Skills (Bonus) -->
         {% if gap.extra_skills %}
-        {{ content_card('Kỹ năng THÊM - Điểm cộng (' ~ gap.extra_skills|length ~ ')', 'Bạn có thêm các skill này mà việc làm không yêu cầu bắt buộc - lợi thế cạnh tranh.', '') }}
+        <div class="card card-bordered-primary mb-4">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Kỹ năng THÊM - Điểm cộng ({{ gap.extra_skills|length }})</h5>
+                <small class="text-muted">Bạn có thêm các skill này mà việc làm không yêu cầu bắt buộc - lợi thế cạnh tranh.</small>
+            </div>
+            <div class="card-body">
         <div class="d-flex flex-wrap gap-2">
             {% for skill in gap.extra_skills %}
             <span class="badge badge-info">{{ skill }}</span>
             {% endfor %}
         </div>
-        {{ content_card('', '', '') }}
+            </div>
+        </div>
         {% endif %}
 
         <!-- Learning Path -->
         {% if gap.learning_path and gap.learning_path.phases %}
-        {{ content_card('Lộ trình học tập gợi ý (' ~ gap.learning_path.estimated_weeks ~ ' tuần)', '', '') }}
+        <div class="card card-bordered-primary mb-4">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Lộ trình học tập gợi ý ({{ gap.learning_path.estimated_weeks }} tuần)</h5>
+            </div>
+            <div class="card-body">
         {% for phase in gap.learning_path.phases %}
         <div class="card card-bordered-success mb-3">
             <div class="card-body">
@@ -301,12 +329,15 @@
             </div>
         </div>
         {% endfor %}
-        {{ content_card('', '', '') }}
+            </div>
+        </div>
         {% endif %}
 
         <!-- Action Plan -->
-        {{ content_card('Kế hoạch hành động', '', '') }}
-        <div class="card card-bordered-warning">
+        <div class="card card-bordered-warning mb-4">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Kế hoạch hành động</h5>
+            </div>
             <div class="card-body">
                 <ol class="mb-0">
                     {% if gap.missing_skills_by_priority %}
@@ -318,7 +349,6 @@
                 </ol>
             </div>
         </div>
-        {{ content_card('', '', '') }}
 
         {% else %}
         <div class="alert alert-info">

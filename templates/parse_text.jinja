@@ -43,6 +43,7 @@
                 {% endwith %}
 
                 <form method="POST" id="parseTextForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {{ form_field('Nội dung CV', 'cv_text', type='textarea', required=true, help_text='Tối thiểu 50 ký tự. Bao gồm: kỹ năng, kinh nghiệm, dự án, học vấn.', value=request.form.cv_text if request.method == 'POST' else '') }}
 
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">

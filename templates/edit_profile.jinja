@@ -36,6 +36,7 @@
                 {% endwith %}
 
                 <form method="POST" id="profileForm" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <!-- Personal Info -->
                     <h6 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-person me-2"></i>Thông tin cá nhân</h6>
                     <div class="row g-3 mb-4">
@@ -113,6 +114,7 @@
                     <!-- Bio -->
                     <h6 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-card-text me-2"></i>Giới thiệu bản thân</h6>
                     <div class="mb-4">
+                        <label for="bio" class="form-label visually-hidden">Giới thiệu bản thân</label>
                         <textarea class="form-control" id="bio" name="bio" rows="4"
                                   placeholder="Viết vài câu về bản thân, đam mê, mục tiêu nghề nghiệp...">{{ profile.bio if profile else '' }}</textarea>
                         <div class="form-text">Tối đa 500 ký tự</div>
@@ -120,7 +122,7 @@
 
                     <!-- Skills -->
                     <h6 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-tags me-2"></i>Kỹ năng</h6>
-                    <p class="text-muted mb-3">Chọn các kỹ năng bạn thành thạo (giữ Ctrl/Cmd để chọn nhiều)</p>
+                    <p class="text-muted mb-3">Đánh dấu chọn các kỹ năng bạn thành thạo</p>
 
                     <div class="row g-2 mb-4" id="skillsContainer">
                         {% for skill in all_skills %}
@@ -153,6 +155,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
 // Search/filter skills
 const skillsContainer = document.getElementById('skillsContainer');

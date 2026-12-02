@@ -54,6 +54,25 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
+    function appendFormattedText(container, text) {
+        const lines = String(text || "").split(/\r?\n/);
+        lines.forEach((line, lineIdx) => {
+            if (lineIdx > 0) {
+                container.appendChild(document.createElement("br"));
+            }
+            const parts = line.split(/(\*\*[^*]+\*\*)/g);
+            parts.forEach(part => {
+                if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+                    const strong = document.createElement("strong");
+                    strong.textContent = part.slice(2, -2);
+                    container.appendChild(strong);
+                } else if (part) {
+                    container.appendChild(document.createTextNode(part));
+                }
+            });
+        });
+    }
+
     function addMessage(text, role = "bot") {
         const item = document.createElement("div");
         item.className = `chatbot-message ${role}`;
@@ -72,8 +91,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const bubble = document.createElement("div");
         bubble.className = "chatbot-bubble";
 
-        // textContent giúp tránh thực thi HTML từ tin nhắn.
-        bubble.textContent = text;
+        if (role === "bot") {
+            appendFormattedText(bubble, text);
+        } else {
+            // textContent giúp tránh thực thi HTML từ tin nhắn người dùng.
+            bubble.textContent = text;
+        }
 
         item.appendChild(bubble);
         messages.appendChild(item);
@@ -133,6 +156,15 @@ document.addEventListener("DOMContentLoaded", () => {
                     message: question
                 })
             });
+
+            if (response.status === 401) {
+                typing.remove();
+                addMessage(
+                    "Vui lòng đăng nhập để sử dụng trợ lý hướng nghiệp IT."
+                );
+                scrollToBottom();
+                return;
+            }
 
             const data = await response.json();
 

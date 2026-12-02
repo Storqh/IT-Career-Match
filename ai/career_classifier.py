@@ -7,7 +7,7 @@ import joblib
 import logging
 from pathlib import Path
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
@@ -150,7 +150,7 @@ class CareerClassifier:
             # Save metadata
             meta = {
                 "version": MODEL_VERSION,
-                "saved_at": datetime.utcnow().isoformat(),
+                "saved_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
                 "model_type": "LogisticRegression",
                 "vectorizer_type": "TfidfVectorizer",
                 "max_features": self.max_features,

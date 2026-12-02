@@ -88,14 +88,16 @@
                                    class="btn btn-outline-primary" title="Sửa" aria-label="Sửa tin {{ job.title }}">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <button class="btn btn-outline-{% if job.status == 'active' %}warning{% else %}success{% endif %}"
-                                        onclick="toggleStatus({{ job.job_id }}, '{{ job.status }}')"
+                                <button type="button" class="btn btn-outline-{% if job.status == 'active' %}warning{% else %}success{% endif %} js-toggle-job-status"
+                                        data-job-id="{{ job.job_id }}"
+                                        data-status="{{ job.status }}"
                                         title="{% if job.status == 'active' %}Đóng tin{% else %}Mở tin{% endif %}"
                                         aria-label="{% if job.status == 'active' %}Đóng{% else %}Mở{% endif %} tin {{ job.title }}">
                                     <i class="bi bi-{% if job.status == 'active' %}pause{% else %}play{% endif %}"></i>
                                 </button>
-                                <button class="btn btn-outline-danger"
-                                        onclick="confirmDelete({{ job.job_id }}, '{{ job.title }}')"
+                                <button type="button" class="btn btn-outline-danger js-delete-job"
+                                        data-job-id="{{ job.job_id }}"
+                                        data-title="{{ job.title }}"
                                         title="Xoá" aria-label="Xoá tin {{ job.title }}">
                                     <i class="bi bi-trash"></i>
                                 </button>
@@ -141,37 +143,44 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
-function toggleStatus(jobId, currentStatus) {
-    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    const action = newStatus === 'active' ? 'mở lại' : 'đóng';
+document.querySelectorAll('.js-toggle-job-status').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const jobId = btn.dataset.jobId;
+        const currentStatus = btn.dataset.status;
+        const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+        const action = newStatus === 'active' ? 'mở lại' : 'đóng';
 
-    if (!confirm(`Bạn có chắc muốn ${action} tin tuyển dụng này?`)) return;
+        if (!confirm(`Bạn có chắc muốn ${action} tin tuyển dụng này?`)) return;
 
-    fetch(`{{ url_for('jobs.admin_toggle_job_status', job_id=0) }}`.replace('0', jobId), {
-        method: 'POST'
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            location.reload();
-        } else {
-            alert(data.message);
-        }
+        fetch(`{{ url_for('jobs.admin_toggle_job_status', job_id=0) }}`.replace('0', jobId), {
+            method: 'POST'
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) location.reload();
+            else alert(data.message);
+        });
     });
-}
+});
 
-function confirmDelete(jobId, title) {
-    if (!confirm(`Bạn có chắc muốn XOÁ tin "${title}"?\nHành động này không thể hoàn tác!`)) return;
+document.querySelectorAll('.js-delete-job').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const jobId = btn.dataset.jobId;
+        const title = btn.dataset.title;
+        if (!confirm(`Bạn có chắc muốn XOÁ tin "${title}"?\nHành động này không thể hoàn tác!`)) return;
 
-    fetch(`{{ url_for('jobs.admin_delete_job', job_id=0) }}`.replace('0', jobId), {
-        method: 'POST'
-    })
-    .then(res => {
-        if (res.ok) location.reload();
-        else res.json().then(data => { throw new Error(data.message || 'Xoá thất bại'); });
-    })
-    .catch(err => alert(err.message));
-}
+        fetch(`{{ url_for('jobs.admin_delete_job', job_id=0) }}`.replace('0', jobId), {
+            method: 'POST',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then(res => {
+            if (res.ok) location.reload();
+            else return res.json().then(data => { throw new Error(data.message || 'Xoá thất bại'); });
+        })
+        .catch(err => alert(err.message));
+    });
+});
 </script>
 {% endblock %}

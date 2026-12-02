@@ -26,16 +26,19 @@
                     <dd class="col-sm-9">#{{ user.user_id }}</dd>
 
                     <dt class="col-sm-3 text-muted">Họ tên</dt>
-                    <dd class="col-sm-9">{{ user.full_name or "Chưa cập nhật" }}</dd>
+                    <dd class="col-sm-9">{{ profile.full_name if profile and profile.full_name else "Chưa cập nhật" }}</dd>
 
                     <dt class="col-sm-3 text-muted">Email</dt>
                     <dd class="col-sm-9">{{ user.email }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Ngành học</dt>
-                    <dd class="col-sm-9">{{ user.major or "Chưa cập nhật" }}</dd>
+                    <dt class="col-sm-3 text-muted">Trường ĐH</dt>
+                    <dd class="col-sm-9">{{ profile.university if profile and profile.university else "Chưa cập nhật" }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Ngày sinh</dt>
-                    <dd class="col-sm-9">{{ user.date_of_birth or "Chưa cập nhật" }}</dd>
+                    <dt class="col-sm-3 text-muted">Ngành học</dt>
+                    <dd class="col-sm-9">{{ profile.major if profile and profile.major else "Chưa cập nhật" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Số điện thoại</dt>
+                    <dd class="col-sm-9">{{ profile.phone if profile and profile.phone else "Chưa cập nhật" }}</dd>
 
                     <dt class="col-sm-3 text-muted">Vai trò</dt>
                     <dd class="col-sm-9"><span class="badge badge-{% if user.role == 'admin' %}danger{% else %}primary{% endif %}">{{ user.role }}</span></dd>
@@ -48,7 +51,7 @@
                     </dd>
 
                     <dt class="col-sm-3 text-muted">Bio</dt>
-                    <dd class="col-sm-9">{{ user.bio or "Chưa cập nhật" }}</dd>
+                    <dd class="col-sm-9">{{ profile.bio if profile and profile.bio else "Chưa cập nhật" }}</dd>
 
                     <dt class="col-sm-3 text-muted">Ngày tạo</dt>
                     <dd class="col-sm-9">{{ user.created_at.strftime('%d/%m/%Y %H:%M') if user.created_at else 'N/A' }}</dd>
@@ -68,7 +71,7 @@
                 {% if skills %}
                 <div class="d-flex flex-wrap gap-2">
                     {% for skill in skills %}
-                    <span class="badge badge-primary">{{ skill.name }}</span>
+                    <span class="badge badge-primary">{{ skill.skill_name }}</span>
                     {% endfor %}
                 </div>
                 {% else %}
@@ -89,10 +92,10 @@
                     <div class="list-group-item px-3 py-2">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <strong>{{ cv.file_name }}</strong>
-                                <br><small class="text-muted">{{ cv.created_at }}</small>
+                                <strong>{{ cv.filename }}</strong>
+                                <br><small class="text-muted">{{ cv.created_at.strftime('%d/%m/%Y %H:%M') if cv.created_at else '' }}</small>
                             </div>
-                            <span class="badge badge-primary">{{ cv.extracted_skills|length }} skills</span>
+                            <span class="badge badge-primary">{{ cv.extracted_skills|length if cv.extracted_skills else 0 }} skills</span>
                         </div>
                     </div>
                     {% endfor %}
@@ -115,24 +118,18 @@
             </div>
             <div class="card-body">
                 {% if user.user_id != session.get("user_id") %}
-                <a href="{{ url_for('admin_edit_user', user_id=user.user_id) }}"
-                    class="btn btn-outline-warning w-100 mb-3">
-                    <i class="bi bi-pencil me-1"></i>Sửa tài khoản
-                </a>
-
-                <form method="POST" action="{{ url_for('admin_change_user_role', user_id=user.user_id) }}" class="mb-3">
-                    <label class="form-label">Role</label>
-                    <select name="role" class="form-select mb-2">
-                        <option value="student" {% if user.role == "student" %}selected{% endif %}>Student</option>
-                        <option value="admin" {% if user.role == "admin" %}selected{% endif %}>Admin</option>
-                    </select>
-                    <button class="btn btn-primary w-100" type="submit">Cập nhật quyền</button>
-                </form>
+                <button type="button" class="btn btn-primary w-100 mb-3" id="toggleRoleBtn"
+                        data-toggle-url="{{ url_for('admin.toggle_user_role', user_id=user.user_id) }}"
+                        data-current-role="{{ user.role }}">
+                    <i class="bi bi-arrow-repeat me-1"></i>
+                    {% if user.role == 'admin' %}Hạ quyền thành Student{% else %}Nâng quyền thành Admin{% endif %}
+                </button>
 
                 <hr>
 
-                <form method="POST" action="{{ url_for('admin_delete_user', user_id=user.user_id) }}"
+                <form method="POST" action="{{ url_for('admin.delete_user_route', user_id=user.user_id) }}"
                       onsubmit="return confirm('Bạn chắc chắn muốn xóa tài khoản này?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-danger w-100" type="submit">
                         <i class="bi bi-trash me-1"></i>Xóa tài khoản
                     </button>
@@ -146,4 +143,20 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ super() }}
+<script>
+document.getElementById('toggleRoleBtn')?.addEventListener('click', function() {
+    const newRole = this.dataset.currentRole === 'admin' ? 'student' : 'admin';
+    if (!confirm(`Bạn có chắc muốn đổi vai trò thành ${newRole}?`)) return;
+    fetch(this.dataset.toggleUrl, { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) location.reload();
+            else alert(data.message || 'Thao tác thất bại');
+        });
+});
+</script>
 {% endblock %}

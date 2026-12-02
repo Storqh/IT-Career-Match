@@ -15,13 +15,15 @@
             </div>
             <div class="card-body">
                 <form method="POST" id="settingsForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-4">
                         <h6 class="fw-bold mb-3">Email & Thông báo</h6>
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Brevo API Key</label>
                                 <input type="password" class="form-control" name="BREVO_API_KEY"
-                                       value="{{ settings.BREVO_API_KEY or '' }}" placeholder="xkeysib-...">
+                                       value="" autocomplete="new-password"
+                                       placeholder="{{ 'Đã cấu hình (để trống nếu giữ nguyên)' if has_brevo_api_key else 'xkeysib-...' }}">
                                 <div class="form-text">API key từ Brevo (Sendinblue)</div>
                             </div>
                             <div class="col-md-6">
@@ -115,14 +117,14 @@
             <div class="card-body">
                 <p class="text-muted mb-3">Các hành động dưới đây không thể hoàn tác. Chỉ thực hiện khi chắc chắn.</p>
                 <div class="d-flex flex-wrap gap-2">
-                    <button class="btn btn-outline-danger" onclick="confirmClearChatHistory()">
+                    <button type="button" class="btn btn-outline-danger" onclick="confirmClearChatHistory()">
                         <i class="bi bi-trash me-1"></i>Xoá lịch sử chatbot
                     </button>
-                    <button class="btn btn-outline-danger" onclick="confirmClearRecommendations()">
+                    <button type="button" class="btn btn-outline-danger" onclick="confirmClearRecommendations()">
                         <i class="bi bi-trash me-1"></i>Xoá tất cả gợi ý AI
                     </button>
-                    <button class="btn btn-outline-danger" onclick="confirmResetDatabase()">
-                        <i class="bi bi-database-x me-1"></i>Reset database (DEV ONLY)
+                    <button type="button" class="btn btn-outline-secondary" disabled title="Chỉ thực hiện qua CLI để bảo vệ dữ liệu">
+                        <i class="bi bi-database-x me-1"></i>Reset database (CLI ONLY)
                     </button>
                 </div>
             </div>
@@ -182,26 +184,31 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
 function confirmClearChatHistory() {
-    if (confirm('Xoá TẤT CẢ lịch sử chatbot? Không thể hoàn tác!')) {
-        // TODO: Implement
-        alert('Chức năng đang phát triển');
-    }
+    if (!confirm('Xoá TẤT CẢ lịch sử chatbot? Không thể hoàn tác!')) return;
+    fetch('{{ url_for("admin.clear_chat_history_route") }}', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                window.ICMToast ? window.ICMToast(data.message, 'success') : alert(data.message);
+            } else {
+                alert(data.message || 'Thao tác thất bại');
+            }
+        });
 }
 function confirmClearRecommendations() {
-    if (confirm('Xoá TẤT CẢ gợi ý AI? Sẽ tính toán lại khi user truy cập.')) {
-        // TODO: Implement
-        alert('Chức năng đang phát triển');
-    }
-}
-function confirmResetDatabase() {
-    if (confirm('⚠️ CẢNH BÁO: Reset database sẽ XOÁ TẤT CẢ DỮ LIỆU!\nChỉ dùng cho môi trường DEV.\n\nBạn có CHẮC CHẮN?')) {
-        if (prompt('Nhập "CONFIRM RESET" để xác nhận:') === 'CONFIRM RESET') {
-            // TODO: Implement
-            alert('Chức năng đang phát triển');
-        }
-    }
+    if (!confirm('Xoá TẤT CẢ gợi ý AI? Sẽ tính toán lại khi user truy cập.')) return;
+    fetch('{{ url_for("admin.clear_recommendations_route") }}', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                window.ICMToast ? window.ICMToast(data.message, 'success') : alert(data.message);
+            } else {
+                alert(data.message || 'Thao tác thất bại');
+            }
+        });
 }
 </script>
 {% endblock %}

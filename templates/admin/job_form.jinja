@@ -34,6 +34,7 @@
 <div class="card card-bordered-primary">
     <div class="card-body p-4">
         <form method="POST" id="jobForm" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <!-- Basic Info -->
             <h6 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-info-circle me-2"></i>Thông tin cơ bản</h6>
             <div class="row g-3 mb-4">
@@ -131,7 +132,7 @@
 
             <!-- Skills -->
             <h6 class="fw-bold mb-3 pb-2 border-bottom"><i class="bi bi-tags me-2"></i>Kỹ năng yêu cầu</h6>
-            <p class="text-muted mb-3">Chọn các kỹ năng bắt buộc cho vị trí này (giữ Ctrl/Cmd để chọn nhiều)</p>
+            <p class="text-muted mb-3">Đánh dấu chọn các kỹ năng bắt buộc cho vị trí này</p>
 
             <div class="row g-2 mb-4" id="skillsContainer">
                 {% for skill in skills %}
@@ -162,6 +163,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
 // Search/filter skills
 const skillsContainer = document.getElementById('skillsContainer');

@@ -24,6 +24,7 @@
 {% endwith %}
 
 <form method="POST" data-loading-form novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ form_field('Email', 'email', type='email', value=request.form.get('email', ''), required=true, placeholder='you@example.com', autocomplete='email') }}
 
     {{ form_field('Mật khẩu', 'password', type='password', required=true, placeholder='••••••••', autocomplete='new-password', help_text='Tối thiểu 8 ký tự') }}

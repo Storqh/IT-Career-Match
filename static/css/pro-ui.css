@@ -146,6 +146,58 @@
   }
 }
 
+/* Explicit Dark Mode via [data-theme="dark"] */
+:root[data-theme="dark"] {
+  --icm-ink: #f8fafc;
+  --icm-ink-soft: #e2e8f0;
+  --icm-muted: #94a3b8;
+  --icm-muted-light: #64748b;
+  --icm-border: #334155;
+  --icm-border-soft: #1e293b;
+  --icm-bg: #0f172a;
+  --icm-surface: #1e293b;
+  --icm-surface-hover: #334155;
+  --icm-surface-active: #475569;
+  --icm-primary-light: #1e3a5f;
+  --icm-primary-lighter: #1e293b;
+  --icm-accent-light: #312e81;
+  --icm-accent-lighter: #1e1b4b;
+  --icm-indigo-light: #312e81;
+  --icm-indigo-lighter: #1e1b4b;
+  --icm-secondary-light: #334155;
+  --icm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --icm-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --icm-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --icm-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --icm-shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .modal-content,
+:root[data-theme="dark"] .dropdown-menu,
+:root[data-theme="dark"] .list-group-item {
+  background-color: var(--icm-surface);
+  color: var(--icm-ink);
+  border-color: var(--icm-border);
+}
+
+:root[data-theme="dark"] .table,
+:root[data-theme="dark"] .table th,
+:root[data-theme="dark"] .table td {
+  color: var(--icm-ink);
+  border-color: var(--icm-border);
+}
+
+:root[data-theme="dark"] .table-light {
+  --bs-table-bg: var(--icm-surface-hover);
+  --bs-table-color: var(--icm-ink);
+}
+
+:root[data-theme="dark"] .text-dark {
+  color: var(--icm-ink) !important;
+}
+
 /* Force light mode for now (can be toggled via JS) */
 :root[data-theme="light"] {
   --icm-ink: #0f172a;
@@ -627,7 +679,7 @@ textarea:focus-visible {
   font-weight: var(--icm-font-normal);
   line-height: var(--icm-line-normal);
   color: var(--icm-ink);
-  background: var(--icm-surface);
+  background-color: var(--icm-surface);
   border: 1px solid var(--icm-border);
   border-radius: var(--icm-radius-md);
   transition: all var(--icm-transition-fast);
@@ -675,6 +727,9 @@ textarea.form-control {
 }
 
 .form-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
   background-repeat: no-repeat;
   background-position: right 12px center;

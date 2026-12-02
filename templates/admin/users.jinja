@@ -84,14 +84,16 @@
                                     <i class="bi bi-eye"></i>
                                 </a>
                                 {% if user.user_id != session.user_id %}
-                                <button class="btn btn-outline-{% if user.role == 'admin' %}warning{% else %}success{% endif %}"
-                                        onclick="toggleRole({{ user.user_id }}, '{{ user.role }}')"
+                                <button type="button" class="btn btn-outline-{% if user.role == 'admin' %}warning{% else %}success{% endif %} js-toggle-role"
+                                        data-user-id="{{ user.user_id }}"
+                                        data-current-role="{{ user.role }}"
                                         title="{% if user.role == 'admin' %}Hạ quyền{% else %}Nâng quyền{% endif %}"
                                         aria-label="{% if user.role == 'admin' %}Hạ quyền{% else %}Nâng quyền{% endif %} {{ user.email }}">
                                     <i class="bi bi-{% if user.role == 'admin' %}person-dash{% else %}person-plus{% endif %}"></i>
                                 </button>
-                                <button class="btn btn-outline-danger"
-                                        onclick="confirmDelete({{ user.user_id }}, '{{ user.email }}')"
+                                <button type="button" class="btn btn-outline-danger js-delete-user"
+                                        data-user-id="{{ user.user_id }}"
+                                        data-email="{{ user.email }}"
                                         title="Xoá" aria-label="Xoá người dùng {{ user.email }}">
                                     <i class="bi bi-trash"></i>
                                 </button>
@@ -139,41 +141,44 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
-function toggleRole(userId, currentRole) {
-    const newRole = currentRole === 'admin' ? 'student' : 'admin';
-    const action = newRole === 'admin' ? 'nâng quyền thành Admin' : 'hạ quyền thành Student';
+document.querySelectorAll('.js-toggle-role').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const userId = btn.dataset.userId;
+        const currentRole = btn.dataset.currentRole;
+        const newRole = currentRole === 'admin' ? 'student' : 'admin';
+        const action = newRole === 'admin' ? 'nâng quyền thành Admin' : 'hạ quyền thành Student';
 
-    if (!confirm(`Bạn có chắc muốn ${action} cho user này?`)) return;
+        if (!confirm(`Bạn có chắc muốn ${action} cho user này?`)) return;
 
-    fetch(`{{ url_for('admin.toggle_user_role', user_id=0) }}`.replace('0', userId), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            location.reload();
-        } else {
-            alert(data.message);
-        }
+        fetch(`{{ url_for('admin.toggle_user_role', user_id=0) }}`.replace('0', userId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) location.reload();
+            else alert(data.message);
+        });
     });
-}
+});
 
-function confirmDelete(userId, email) {
-    if (!confirm(`Bạn có chắc muốn XOÁ user "${email}"?\nHành động này không thể hoàn tác và sẽ xoá tất cả dữ liệu liên quan!`)) return;
+document.querySelectorAll('.js-delete-user').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const userId = btn.dataset.userId;
+        const email = btn.dataset.email;
+        if (!confirm(`Bạn có chắc muốn XOÁ user "${email}"?\nHành động này không thể hoàn tác và sẽ xoá tất cả dữ liệu liên quan!`)) return;
 
-    fetch(`{{ url_for('admin.delete_user_route', user_id=0) }}`.replace('0', userId), {
-        method: 'POST'
-    })
-    .then(res => {
-        if (res.redirected || res.ok) {
-            location.reload();
-        } else {
-            return res.json().then(data => { throw new Error(data.message || 'Xoá thất bại'); });
-        }
-    })
-    .catch(err => alert(err.message));
-}
+        fetch(`{{ url_for('admin.delete_user_route', user_id=0) }}`.replace('0', userId), {
+            method: 'POST'
+        })
+        .then(res => {
+            if (res.redirected || res.ok) location.reload();
+            else return res.json().then(data => { throw new Error(data.message || 'Xoá thất bại'); });
+        })
+        .catch(err => alert(err.message));
+    });
+});
 </script>
 {% endblock %}

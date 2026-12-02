@@ -114,13 +114,14 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <!-- Application Detail Modal -->
 <div class="modal fade" id="applicationModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Chi tiết đơn ứng tuyển</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body" id="applicationModalBody">
                 <div class="text-center py-4">
@@ -140,11 +141,13 @@ function updateStatus(select) {
     fetch(`{{ url_for('admin.update_application_status', app_id=0) }}`.replace('0', appId), {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `status=${newStatus}`
+        body: `status=${encodeURIComponent(newStatus)}`
     })
     .then(res => res.json())
     .then(data => {
-        if (!data.success) {
+        if (data.success) {
+            window.ICMToast?.('Đã cập nhật trạng thái đơn ứng tuyển', 'success');
+        } else {
             alert(data.message);
             location.reload();
         }
@@ -157,6 +160,45 @@ function viewApplication(appId) {
 
     body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div><p class="mt-2">Đang tải...</p></div>';
     modal.show();
+
+    fetch(`{{ url_for('admin.application_detail_api', app_id=0) }}`.replace('0', appId))
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success || !data.application) {
+                body.innerHTML = '<div class="alert alert-danger mb-0">Không thể tải thông tin đơn ứng tuyển.</div>';
+                return;
+            }
+            const a = data.application;
+            body.replaceChildren();
+
+            const dl = document.createElement('dl');
+            dl.className = 'row mb-0';
+            const fields = [
+                ['Mã đơn', `#${a.application_id}`],
+                ['Ứng viên', `${a.email} (User #${a.user_id})`],
+                ['Vị trí', a.job_title],
+                ['Công ty', a.company],
+                ['Địa điểm', a.location || 'Không rõ'],
+                ['CV đính kèm', a.cv_filename ? `${a.cv_filename} (#${a.cv_id})` : (a.cv_id ? `CV #${a.cv_id}` : 'Không có')],
+                ['Trạng thái', a.status],
+                ['Ngày ứng tuyển', a.applied_at || 'N/A'],
+                ['Thư xin việc', a.cover_letter || 'Không có nội dung']
+            ];
+            fields.forEach(([label, val]) => {
+                const dt = document.createElement('dt');
+                dt.className = 'col-sm-4 text-muted';
+                dt.textContent = label;
+                const dd = document.createElement('dd');
+                dd.className = 'col-sm-8';
+                dd.style.whiteSpace = 'pre-wrap';
+                dd.textContent = val;
+                dl.append(dt, dd);
+            });
+            body.appendChild(dl);
+        })
+        .catch(() => {
+            body.innerHTML = '<div class="alert alert-danger mb-0">Lỗi kết nối khi tải chi tiết đơn.</div>';
+        });
 }
 </script>
 {% endblock %}

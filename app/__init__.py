@@ -6,7 +6,7 @@ import os
 import sys
 import logging
 from pathlib import Path
-from flask import Flask, session, g
+from flask import Flask, session, g, request, jsonify, flash, redirect
 from dotenv import load_dotenv
 from werkzeug.local import LocalProxy
 
@@ -17,6 +17,12 @@ from config import config, get_config
 
 # Import database functions
 from database.connection_pool import get_db_pool, close_db_pool
+from utils.security import (
+    generate_csrf_token,
+    validate_csrf_request,
+    sanitize_html,
+    render_safe_markdown,
+)
 
 # Import routes
 from app.routes.auth import auth_bp
@@ -93,8 +99,48 @@ def create_app(config_name=None):
         result.update(dict2)
         return result
 
-    # Add built-in functions to template globals
-    app.jinja_env.globals.update(max=max, min=min, range=range)
+    app.template_filter("sanitize_html")(sanitize_html)
+    app.template_filter("render_markdown")(render_safe_markdown)
+
+    # Add built-in functions and CSRF helper to template globals
+    app.jinja_env.globals.update(max=max, min=min, range=range, csrf_token=generate_csrf_token)
+
+    @app.before_request
+    def enforce_csrf():
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            if not validate_csrf_request():
+                is_api = (
+                    request.path.startswith("/api/")
+                    or request.is_json
+                    or request.accept_mimetypes.best == "application/json"
+                    or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+                )
+                if is_api:
+                    return jsonify({"success": False, "error": "CSRF token không hợp lệ hoặc đã hết hạn", "message": "CSRF token không hợp lệ hoặc đã hết hạn"}), 400
+                flash("Phiên làm việc hoặc CSRF token không hợp lệ. Vui lòng thử lại.", "error")
+                return redirect(request.referrer or "/"), 400
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+            "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; "
+            "img-src 'self' data: https:; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "frame-ancestors 'self'; "
+            "base-uri 'self'",
+        )
+        if request.is_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return response
 
     # Health check endpoint
     @app.route("/health")
@@ -126,6 +172,11 @@ def create_app(config_name=None):
         pass  # Pool managed separately
 
     # Error handlers
+    @app.errorhandler(403)
+    def forbidden_error(error):
+        from flask import render_template
+        return render_template("errors/403.jinja"), 403
+
     @app.errorhandler(404)
     def not_found_error(error):
         from flask import render_template

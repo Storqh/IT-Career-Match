@@ -1,6 +1,7 @@
 """
 Chatbot routes - Rule-based chatbot with externalized knowledge base
 """
+from datetime import datetime, timezone
 from flask import Blueprint, render_template, request, jsonify, session
 from functools import wraps
 
@@ -22,15 +23,18 @@ def login_required(f):
 @login_required
 def chatbot_api():
     """Chatbot API endpoint."""
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
-    if not data or "message" not in data:
-        return jsonify({"error": "Message required"}), 400
+    if not isinstance(data, dict) or not isinstance(data.get("message"), str):
+        return jsonify({"error": "Message must be a non-empty string"}), 400
 
     user_message = data["message"].strip()
 
     if not user_message:
         return jsonify({"error": "Empty message"}), 400
+
+    if len(user_message) > 500:
+        return jsonify({"error": "Message too long (max 500 characters)"}), 400
 
     user_id = session["user_id"]
 
@@ -39,7 +43,7 @@ def chatbot_api():
 
     return jsonify({
         "reply": reply,
-        "timestamp": __import__("datetime").datetime.utcnow().isoformat()
+        "timestamp": datetime.now(timezone.utc).isoformat()
     })
 
 

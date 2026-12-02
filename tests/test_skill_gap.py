@@ -360,9 +360,10 @@ class TestGetLatestCVSkills:
         ]
         mock_get_cursor.return_value.__enter__.return_value = mock_cur
 
-        skills, source = get_latest_cv_skills(1)
+        skills, source, raw_text = get_latest_cv_skills(1)
         assert skills == ["python", "sql", "django"]
         assert source == "cv"
+        assert raw_text is None
 
     @patch("ai.skill_gap.get_cursor")
     def test_get_latest_cv_skills_fallback_to_profile(self, mock_get_cursor):
@@ -379,9 +380,10 @@ class TestGetLatestCVSkills:
         ]
         mock_get_cursor.return_value.__enter__.return_value = mock_cur
 
-        skills, source = get_latest_cv_skills(1)
+        skills, source, raw_text = get_latest_cv_skills(1)
         assert skills == ["java", "spring"]
         assert source == "profile"
+        assert raw_text is None
 
 
 class TestFindCVEvidence:

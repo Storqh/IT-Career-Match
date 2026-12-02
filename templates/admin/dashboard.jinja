@@ -41,19 +41,25 @@
         {{ stat_card('bi-graph-up', user_stats.new_this_week or 0, 'User mới (7 ngày)',
             trend='Tháng này: ' ~ (user_stats.new_this_month or 0)|string,
             trend_up=true, icon_color='info') }}
+    </div>
 </div>
 
 <!-- Quick Actions -->
 <div class="row g-3 mb-4">
     <div class="col-12">
-        {{ content_card('Thao tác nhanh', '',
-            actions=primary_button('Đăng tin tuyển dụng', href=url_for('jobs.admin_create_job'), icon='bi-plus-lg')
-            ~ outline_button('Quản lý users', href=url_for('admin.users'), icon='bi-people', variant='primary')
-            ~ outline_button('Duyệt đơn ứng tuyển', href=url_for('admin.applications'), icon='bi-inbox', variant='success')
-            ~ outline_button('Xem báo cáo', href=url_for('admin.analytics'), icon='bi-bar-chart', variant='info')
-            ~ outline_button('Xuất users CSV', href=url_for('admin.export_users'), icon='bi-download', variant='secondary')
-            ~ outline_button('Xuất jobs CSV', href=url_for('admin.export_jobs'), icon='bi-download', variant='secondary')
-        ) }}
+        <div class="card card-bordered-primary">
+            <div class="card-header bg-surface">
+                <h5 class="card-title mb-0">Thao tác nhanh</h5>
+            </div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                {{ primary_button('Đăng tin tuyển dụng', href=url_for('jobs.admin_create_job'), icon='bi-plus-lg') }}
+                {{ outline_button('Quản lý users', href=url_for('admin.users'), icon='bi-people', variant='primary') }}
+                {{ outline_button('Duyệt đơn ứng tuyển', href=url_for('admin.applications'), icon='bi-inbox', variant='success') }}
+                {{ outline_button('Xem báo cáo', href=url_for('admin.analytics'), icon='bi-bar-chart', variant='info') }}
+                {{ outline_button('Xuất users CSV', href=url_for('admin.export_users'), icon='bi-download', variant='secondary') }}
+                {{ outline_button('Xuất jobs CSV', href=url_for('admin.export_jobs'), icon='bi-download', variant='secondary') }}
+            </div>
+        </div>
     </div>
 </div>
 
@@ -61,60 +67,75 @@
 <div class="row">
     <!-- Recent Users -->
     <div class="col-lg-4 mb-4">
-        {{ content_card('Users mới nhất', '', actions='<a href="' ~ url_for('admin.users') ~ '" class="btn btn-sm btn-link p-0">Xem tất cả</a>') }}
-        <div class="list-group list-group-flush">
-            {% for user in recent_users %}
-            <div class="list-group-item px-3 py-2">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <strong>{{ user.email }}</strong>
-                        <br><small class="text-muted">{{ user.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
-                    </div>
-                    <span class="badge badge-{% if user.role == 'admin' %}danger{% else %}primary{% endif %}">
-                        {{ user.role }}
-                    </span>
-                </div>
+        <div class="card card-bordered-primary h-100">
+            <div class="card-header bg-surface d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Users mới nhất</h5>
+                <a href="{{ url_for('admin.users') }}" class="btn btn-sm btn-link p-0">Xem tất cả</a>
             </div>
-            {% else %}
-            <div class="list-group-item text-center text-muted py-4">Chưa có user</div>
-            {% endfor %}
+            <div class="list-group list-group-flush">
+                {% for user in recent_users %}
+                <div class="list-group-item px-3 py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ user.email }}</strong>
+                            <br><small class="text-muted">{{ user.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+                        </div>
+                        <span class="badge badge-{% if user.role == 'admin' %}danger{% else %}primary{% endif %}">
+                            {{ user.role }}
+                        </span>
+                    </div>
+                </div>
+                {% else %}
+                <div class="list-group-item text-center text-muted py-4">Chưa có user</div>
+                {% endfor %}
+            </div>
         </div>
     </div>
 
     <!-- Recent Jobs -->
     <div class="col-lg-4 mb-4">
-        {{ content_card('Tin tuyển dụng mới', '', actions='<a href="' ~ url_for('jobs.admin_jobs') ~ '" class="btn btn-sm btn-link p-0">Xem tất cả</a>') }}
-        <div class="list-group list-group-flush">
-            {% for job in recent_jobs %}
-            <div class="list-group-item px-3 py-2">
-                <div>
-                    <strong class="text-truncate d-block">{{ job.title }}</strong>
-                    <small class="text-muted">{{ job.company }} · {{ job.created_at.strftime('%d/%m/%Y') }}</small>
-                </div>
+        <div class="card card-bordered-primary h-100">
+            <div class="card-header bg-surface d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Tin tuyển dụng mới</h5>
+                <a href="{{ url_for('jobs.admin_jobs') }}" class="btn btn-sm btn-link p-0">Xem tất cả</a>
             </div>
-            {% else %}
-            <div class="list-group-item text-center text-muted py-4">Chưa có tin tuyển dụng</div>
-            {% endfor %}
+            <div class="list-group list-group-flush">
+                {% for job in recent_jobs %}
+                <div class="list-group-item px-3 py-2">
+                    <div>
+                        <strong class="text-truncate d-block">{{ job.title }}</strong>
+                        <small class="text-muted">{{ job.company }} · {{ job.created_at.strftime('%d/%m/%Y') }}</small>
+                    </div>
+                </div>
+                {% else %}
+                <div class="list-group-item text-center text-muted py-4">Chưa có tin tuyển dụng</div>
+                {% endfor %}
+            </div>
         </div>
     </div>
 
     <!-- Recent Applications -->
     <div class="col-lg-4 mb-4">
-        {{ content_card('Đơn ứng tuyển mới', '', actions='<a href="' ~ url_for('admin.applications') ~ '" class="btn btn-sm btn-link p-0">Xem tất cả</a>') }}
-        <div class="list-group list-group-flush">
-            {% for app in recent_applications %}
-            <div class="list-group-item px-3 py-2">
-                <div>
-                    <strong>{{ app.job_title }}</strong>
-                    <br><small class="text-muted">{{ app.email }} · {{ app.applied_at.strftime('%d/%m/%Y') }}</small>
-                </div>
-                <span class="badge badge-{% if app.status == 'pending' %}warning{% elif app.status == 'accepted' %}success{% elif app.status == 'rejected' %}danger{% else %}secondary{% endif %} mt-1">
-                    {{ app.status }}
-                </span>
+        <div class="card card-bordered-primary h-100">
+            <div class="card-header bg-surface d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Đơn ứng tuyển mới</h5>
+                <a href="{{ url_for('admin.applications') }}" class="btn btn-sm btn-link p-0">Xem tất cả</a>
             </div>
-            {% else %}
-            <div class="list-group-item text-center text-muted py-4">Chưa có đơn ứng tuyển</div>
-            {% endfor %}
+            <div class="list-group list-group-flush">
+                {% for app in recent_applications %}
+                <div class="list-group-item px-3 py-2">
+                    <div>
+                        <strong>{{ app.job_title }}</strong>
+                        <br><small class="text-muted">{{ app.email }} · {{ app.applied_at.strftime('%d/%m/%Y') }}</small>
+                    </div>
+                    <span class="badge badge-{% if app.status == 'pending' %}warning{% elif app.status == 'accepted' %}success{% elif app.status == 'rejected' %}danger{% else %}secondary{% endif %} mt-1">
+                        {{ app.status }}
+                    </span>
+                </div>
+                {% else %}
+                <div class="list-group-item text-center text-muted py-4">Chưa có đơn ứng tuyển</div>
+                {% endfor %}
+            </div>
         </div>
     </div>
 </div>

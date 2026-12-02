@@ -27,6 +27,7 @@ Nếu chưa nhận được, bạn có thể yêu cầu gửi lại.
 {% endwith %}
 
 <form method="POST" id="otpForm" data-loading-form novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ form_field('Mã OTP', 'otp', type='text', required=true, placeholder='000000', autocomplete='one-time-code', id='otp', class='text-center otp-input form-control-lg', help_text='Nhập mã gồm 6 chữ số. Mã mới sẽ thay thế mã đã gửi trước đó.') }}
 
     {{ primary_button('Xác thực', icon='bi-check-circle', type='submit', class='w-100 py-2 fw-semibold', id='verifyBtn') }}

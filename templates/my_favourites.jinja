@@ -18,7 +18,7 @@
 {% if favourites %}
 <div class="row g-4">
     {% for fav in favourites %}
-    <div class="col-12 col-md-6 col-lg-4">
+    <div class="col-12 col-md-6 col-lg-4 fav-job-card">
         <div class="card card-bordered-primary card-hover h-100">
             <div class="card-body d-flex flex-column">
                 <div class="d-flex justify-content-between align-items-start mb-2">
@@ -86,6 +86,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ super() }}
 <script>
 // Favourite button handling (remove from favourites)
 document.querySelectorAll('.btn-favourite').forEach(btn => {
@@ -98,16 +99,14 @@ document.querySelectorAll('.btn-favourite').forEach(btn => {
         .then(res => res.json())
         .then(data => {
             if (data.success && !data.favourited) {
-                // Remove card with animation
-                const card = this.closest('.card');
-                card.style.transition = 'opacity 0.3s, transform 0.3s';
-                card.style.opacity = '0';
-                card.style.transform = 'translateX(20px)';
-                setTimeout(() => card.remove(), 300);
+                const wrapper = this.closest('.fav-job-card') || this.closest('.card');
+                wrapper.style.transition = 'opacity 0.3s, transform 0.3s';
+                wrapper.style.opacity = '0';
+                wrapper.style.transform = 'translateX(20px)';
+                setTimeout(() => wrapper.remove(), 300);
 
-                // Check if empty
                 setTimeout(() => {
-                    if (document.querySelectorAll('.job-card').length === 0) {
+                    if (document.querySelectorAll('.fav-job-card').length === 0) {
                         location.reload();
                     }
                 }, 400);

@@ -6,7 +6,7 @@
 <!-- Public Header -->
 <header class="public-header" role="banner">
     <div class="public-header-inner">
-        <a href="{{ url_for('jobs.list_jobs') }}" class="public-brand" aria-label="IT Career Match - Trang chủ">
+        <a href="{{ url_for('index') }}" class="public-brand" aria-label="IT Career Match - Trang chủ">
             <i class="bi bi-briefcase-fill" aria-hidden="true"></i>
             IT Career Match
         </a>
@@ -16,13 +16,20 @@
                 <i class="bi bi-briefcase" aria-hidden="true"></i>Việc làm
             </a>
 
+            <button type="button" class="btn btn-icon btn-ghost" data-theme-toggle aria-label="Chuyển chế độ sáng/tối" title="Chế độ tối">
+                <i class="bi bi-moon-stars" aria-hidden="true"></i>
+            </button>
+
             {% if session.get("user_id") %}
             <a href="{{ url_for('profile.dashboard') }}" class="public-nav-link {% if request.endpoint == 'profile.dashboard' %}active{% endif %}">
                 <i class="bi bi-speedometer2" aria-hidden="true"></i>Dashboard
             </a>
-            <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-primary btn-sm ms-2">
-                Đăng xuất
-            </a>
+            <form method="POST" action="{{ url_for('auth.logout') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-primary btn-sm ms-2">
+                    Đăng xuất
+                </button>
+            </form>
             {% else %}
             <a href="{{ url_for('auth.login') }}" class="public-nav-link {% if request.endpoint == 'auth.login' %}active{% endif %}">
                 <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Đăng nhập
