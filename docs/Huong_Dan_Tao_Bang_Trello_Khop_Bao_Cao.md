@@ -97,7 +97,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Thiết lập config.py đọc biến môi trường .env
 - [x] Chạy thành công app.py trang chủ HTTP 200
 
-#### `SP1-08` — Thiết kế Wireframe & bộ giao diện nền Bootstrap 5.3 (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/base.html`)
+#### `SP1-08` — Thiết kế Wireframe & bộ giao diện nền Bootstrap 5.3 (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/base.jinja`)
 - [x] Thiết kế bố cục 3 vùng responsive
 - [x] Xây dựng navbar, footer và trang lỗi 403/404/500
 - [x] Tích hợp chuyển chế độ Sáng/Tối (Dark Mode)
@@ -138,7 +138,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Validate liên kết linkedin/github/portfolio qua is_safe_http_url
 - [x] Lưu bio và ảnh đại diện
 
-#### `SP2-07` — Quản lý kỹ năng cá nhân (student_skills) thêm/xóa (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/profile/`)
+#### `SP2-07` — Quản lý kỹ năng cá nhân (student_skills) thêm/xóa (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/edit_profile.jinja`)
 - [x] Giao diện tìm & chọn kỹ năng chuẩn hóa
 - [x] Hiển thị thẻ kỹ năng và nút xóa có CSRF
 - [x] Cập nhật không gây lỗi trùng khóa
@@ -159,7 +159,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Tìm kiếm từ khóa dùng truy vấn tham số hóa psycopg3
 - [x] Phân trang 9 tin/trang
 
-#### `SP3-02` — Trang chi tiết việc làm & API tìm kiếm JSON (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/jobs/`)
+#### `SP3-02` — Trang chi tiết việc làm & API tìm kiếm JSON (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/jobs.jinja`)
 - [x] Hiển thị đầy đủ mô tả, yêu cầu, dải lương, kỹ năng
 - [x] Tạo endpoint GET /jobs/api/search
 - [x] Xử lý trạng thái rỗng khi không có tin phù hợp
@@ -184,7 +184,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Chuẩn hóa tên file bằng safe_upload_filename
 - [x] Hỗ trợ /cv/parse-text và /cv/api/parse-text
 
-#### `SP3-07` — Giao diện quản lý CV cá nhân (my-cvs, xem, xóa) (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/cv/`)
+#### `SP3-07` — Giao diện quản lý CV cá nhân (my-cvs, xem, xóa) (`Frontend` | 2 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/my_cvs.jinja`)
 - [x] Hiển thị danh sách CV đã tải kèm ngày tải
 - [x] Xem chi tiết văn bản và kỹ năng đã tách
 - [x] Xóa CV kèm xác nhận & kiểm tra quyền sở hữu
@@ -271,7 +271,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Lưu match_score, skill_match, career_match, reason
 - [x] Cập nhật timestamp khi người dùng chạy gợi ý lại
 
-#### `SP5-06` — Xây dựng trang /cv/recommendations trực quan (`Frontend` | 3 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/cv/recommendations.html`)
+#### `SP5-06` — Xây dựng trang /cv/recommendations trực quan (`Frontend` | 3 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/recommendations.jinja`)
 - [x] Hiển thị Match Score 0–100 và nhãn phù hợp
 - [x] Hiển thị lý do gợi ý ngắn gọn tiếng Việt
 - [x] Liên kết nhanh tới trang Skill Gap từng việc làm
@@ -322,7 +322,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Trả HTTP 401 thân thiện cho khách chưa đăng nhập
 - [x] Lưu hội thoại vào bảng chat_history
 
-#### `SP6-07` — Giao diện Skill Gap, biểu đồ & widget Chatbot nổi (`Frontend` | 3 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/cv/gap_analysis.html`)
+#### `SP6-07` — Giao diện Skill Gap, biểu đồ & widget Chatbot nổi (`Frontend` | 3 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/gap_analysis.jinja`)
 - [x] Hiển thị thanh trạng thái HAS/PARTIAL/MISSING
 - [x] Hiển thị lộ trình học 3 giai đoạn & link miễn phí
 - [x] Tích hợp widget chat & Dark Mode đồng bộ
@@ -343,7 +343,7 @@ Tài liệu này giúp **Nhóm 4** tạo nhanh bảng Trello đồng bộ 1–1 
 - [x] Đổi role Student ↔ Admin và xóa user
 - [x] Chặn Admin tự hạ quyền hoặc tự xóa chính mình
 
-#### `SP7-02` — Admin duyệt Applications modal, Analytics & Settings (`Frontend` | 3 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `app/templates/admin/`)
+#### `SP7-02` — Admin duyệt Applications modal, Analytics & Settings (`Frontend` | 3 SP | Nguyễn Văn Phú Bình | Cột: **Done** | Đầu ra: `templates/admin/`)
 - [x] Modal xem chi tiết đơn ứng tuyển & đổi trạng thái
 - [x] Biểu đồ cung–cầu kỹ năng trên /admin/analytics
 - [x] Trang /admin/settings allowlisted, ẩn BREVO_API_KEY
