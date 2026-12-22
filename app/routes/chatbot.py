@@ -8,6 +8,7 @@ from flask import Blueprint, request, jsonify, session
 from ai.chatbot.engine import get_bot_response, get_suggestions
 from ai.chatbot_engine import DEFAULT_SUGGESTIONS
 from database.database import save_chat_message, get_chat_history
+from utils.security import rate_limiter, get_client_ip
 
 chatbot_bp = Blueprint("chatbot", __name__)
 
@@ -24,6 +25,9 @@ def login_required(f):
 @chatbot_bp.route("/chatbot", methods=["POST"])
 def chatbot_api():
     """Chatbot API endpoint (supports both guests and logged-in users)."""
+    if not rate_limiter.is_allowed("chatbot", get_client_ip(), limit=30, window_seconds=60):
+        return jsonify({"error": "Bạn gửi tin nhắn quá nhanh. Vui lòng thử lại sau ít phút."}), 429
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict) or "message" not in data:

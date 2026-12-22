@@ -6,15 +6,13 @@ from unittest.mock import patch, MagicMock
 class TestRecommendationClearing:
     """Test that recommendations are properly cleared when new CV uploaded."""
 
-    @patch("database.database.get_cursor")
-    @patch("database.database.create_recommendation")
-    def test_save_recommendations_clears_old_first(self, mock_create_rec, mock_get_cursor):
+    @patch("ai.recommender.clear_user_recommendations")
+    @patch("ai.recommender.create_recommendation")
+    def test_save_recommendations_clears_old_first(self, mock_create_rec, mock_clear_recs):
         """Test that save_recommendations clears old recommendations before saving new ones."""
         from ai.recommender import save_recommendations
 
-        mock_cur = MagicMock()
-        mock_cur.rowcount = 5
-        mock_get_cursor.return_value.__enter__.return_value = mock_cur
+        mock_clear_recs.return_value = 5
 
         # Sample new recommendations
         new_recs = [
@@ -24,28 +22,26 @@ class TestRecommendationClearing:
 
         save_recommendations(1, new_recs)
 
-        # Verify clear was called first (DELETE query)
-        mock_cur.execute.assert_any_call("DELETE FROM recommendations WHERE user_id = %s", (1,))
+        # Verify clear was called first
+        mock_clear_recs.assert_called_once_with(1)
 
         # Verify create_recommendation called for each new recommendation
         assert mock_create_rec.call_count == 2
-        mock_create_rec.assert_any_call(1, 101, 90, 80, True, "Good match")
-        mock_create_rec.assert_any_call(1, 102, 85, 75, False, "Decent match")
+        mock_create_rec.assert_any_call(user_id=1, job_id=101, match_score=90, skill_match=80, career_match=True, reason="Good match")
+        mock_create_rec.assert_any_call(user_id=1, job_id=102, match_score=85, skill_match=75, career_match=False, reason="Decent match")
 
-    @patch("database.database.get_cursor")
-    @patch("database.database.create_recommendation")
-    def test_save_recommendations_empty_list(self, mock_create_rec, mock_get_cursor):
+    @patch("ai.recommender.clear_user_recommendations")
+    @patch("ai.recommender.create_recommendation")
+    def test_save_recommendations_empty_list(self, mock_create_rec, mock_clear_recs):
         """Test that clear is called even when no new recommendations."""
         from ai.recommender import save_recommendations
 
-        mock_cur = MagicMock()
-        mock_cur.rowcount = 2
-        mock_get_cursor.return_value.__enter__.return_value = mock_cur
+        mock_clear_recs.return_value = 2
 
         save_recommendations(1, [])
 
         # Clear should still be called
-        mock_cur.execute.assert_called_once_with("DELETE FROM recommendations WHERE user_id = %s", (1,))
+        mock_clear_recs.assert_called_once_with(1)
         # create_recommendation should not be called
         mock_create_rec.assert_not_called()
 
@@ -53,8 +49,10 @@ class TestRecommendationClearing:
 class TestRecommendationIntegration:
     """Integration-style tests for recommendation flow."""
 
-    @patch("database.database.get_cursor")
-    @patch("database.database.create_recommendation")
+    @patch("ai.recommender.get_cursor")
+    @patch("ai.recommender.get_skill_market_demand")
+    @patch("ai.recommender.clear_user_recommendations")
+    @patch("ai.recommender.create_recommendation")
     @patch("ai.recommender.get_all_active_jobs_with_data")
     @patch("ai.recommender.get_user_latest_cv_text")
     @patch("ai.recommender.get_user_skills")
@@ -80,28 +78,47 @@ class TestRecommendationIntegration:
         mock_get_cv_text,
         mock_get_jobs,
         mock_create_rec,
-        mock_get_cursor
+        mock_clear_recs,
+        mock_market_demand,
+        mock_get_cursor,
     ):
         """Test that recommend_jobs_for_user clears old recommendations."""
         from ai.recommender import recommend_jobs_for_user
 
         mock_cur = MagicMock()
-        mock_cur.rowcount = 5
+        mock_cur.fetchall.return_value = [
+            {"job_id": 1, "skill_name": "python", "importance_level": "required"}
+        ]
         mock_get_cursor.return_value.__enter__.return_value = mock_cur
+        mock_market_demand.return_value = {"python": 10}
 
         mock_get_cv_text.return_value = "Python developer with Django"
         mock_get_user_skills.return_value = ["python", "django", "postgresql"]
         mock_get_salary_prefs.return_value = (None, None)
 
         mock_jobs = [
-            {"job_id": 1, "title": "Python Dev", "company": "A", "category": "backend", "skills": ["python", "django"], "_vector": None},
-            {"job_id": 2, "title": "Java Dev", "company": "B", "category": "backend", "skills": ["java", "spring"], "_vector": None},
+            {
+                "job_id": 1, "title": "Python Dev", "company": "A", "location": "HN",
+                "category": "backend", "job_type": "Full-time", "level": "Junior",
+                "salary_min": 10000000, "salary_max": 20000000, "description": "Python role",
+                "skills": ["python", "django"], "_vector": None,
+            },
+            {
+                "job_id": 2, "title": "Java Dev", "company": "B", "location": "HCM",
+                "category": "backend", "job_type": "Full-time", "level": "Mid",
+                "salary_min": 15000000, "salary_max": 25000000, "description": "Java role",
+                "skills": ["java", "spring"], "_vector": None,
+            },
         ]
         mock_get_jobs.return_value = mock_jobs
 
         mock_ranking_engine = MagicMock()
         mock_ranking_engine.rank_jobs.return_value = [
-            {"job_id": 1, "match_score": 90, "ranking_signals": {"tfidf_cosine": 0.8}, "category": "backend"},
+            {
+                **mock_jobs[0],
+                "match_score": 90,
+                "ranking_signals": {"tfidf_cosine": 0.8},
+            },
         ]
         mock_get_ranking_engine.return_value = mock_ranking_engine
 
@@ -133,11 +150,9 @@ class TestRecommendationIntegration:
         # Call the function
         results = recommend_jobs_for_user(1, top_k=5)
 
-        # Verify clear was called (DELETE query)
-        mock_cur.execute.assert_any_call("DELETE FROM recommendations WHERE user_id = %s", (1,))
-
-        # Verify new recommendation was saved
-        mock_create_rec.assert_called()
+        assert len(results) == 1
+        mock_clear_recs.assert_called_once_with(1)
+        mock_create_rec.assert_called_once()
 
 
 if __name__ == "__main__":

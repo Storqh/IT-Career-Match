@@ -514,10 +514,15 @@ def build_job_query_conditions(filters):
     skills = filters.get("skills") or []
     for skill in skills:
         where.append(
-            "(skills ILIKE %s OR title ILIKE %s OR description ILIKE %s OR requirements ILIKE %s)"
+            "(skills ILIKE %s OR title ILIKE %s OR description ILIKE %s OR requirements ILIKE %s "
+            "OR EXISTS ("
+            "SELECT 1 FROM job_skills js "
+            "JOIN skills s ON js.skill_id = s.skill_id "
+            "WHERE js.job_id = jobs.job_id AND s.skill_name ILIKE %s"
+            "))"
         )
         kw = f"%{skill}%"
-        params.extend([kw, kw, kw, kw])
+        params.extend([kw, kw, kw, kw, kw])
 
     min_sal = filters.get("min_salary")
     max_sal = filters.get("max_salary")
@@ -563,7 +568,16 @@ def query_jobs_from_db(filters, limit=5, offset=0):
                 job_id, title, company, location,
                 job_type, category, level, experience,
                 salary_min, salary_max, salary_text,
-                skills, deadline
+                COALESCE(
+                    NULLIF(TRIM(skills), ''),
+                    (
+                        SELECT STRING_AGG(s.skill_name, ', ' ORDER BY s.skill_name)
+                        FROM job_skills js
+                        JOIN skills s ON js.skill_id = s.skill_id
+                        WHERE js.job_id = jobs.job_id
+                    )
+                ) AS skills,
+                deadline
             FROM jobs
             WHERE {where_sql}
             {order_sql}
@@ -581,7 +595,17 @@ def get_job_by_id_or_title(job_id=None, message=""):
     with get_cursor() as cur:
         if job_id is not None:
             cur.execute(
-                "SELECT * FROM jobs WHERE job_id = %s",
+                """
+                SELECT jobs.*,
+                    (
+                        SELECT STRING_AGG(s.skill_name, ', ' ORDER BY s.skill_name)
+                        FROM job_skills js
+                        JOIN skills s ON js.skill_id = s.skill_id
+                        WHERE js.job_id = jobs.job_id
+                    ) AS normalized_skills
+                FROM jobs
+                WHERE job_id = %s
+                """,
                 (job_id,)
             )
             row = cur.fetchone()
@@ -592,7 +616,14 @@ def get_job_by_id_or_title(job_id=None, message=""):
         norm_msg = chatbot_normalize(message)
         cur.execute(
             """
-            SELECT * FROM jobs
+            SELECT jobs.*,
+                (
+                    SELECT STRING_AGG(s.skill_name, ', ' ORDER BY s.skill_name)
+                    FROM job_skills js
+                    JOIN skills s ON js.skill_id = s.skill_id
+                    WHERE js.job_id = jobs.job_id
+                ) AS normalized_skills
+            FROM jobs
             WHERE COALESCE(status, 'active') = 'active'
             ORDER BY job_id DESC
             """
@@ -731,7 +762,8 @@ def handle_job_detail(job, context):
     salary_str = format_salary(job)
     level_str = job.get("level") or "Không phân cấp"
     exp_str = job.get("experience") or "Trao đổi khi phỏng vấn"
-    skills_str = job.get("skills") or "Xem trong mô tả công việc"
+    skills_list = _extract_job_skill_names(job)
+    skills_str = ", ".join(skills_list) if skills_list else "Xem trong mô tả công việc"
     deadline_str = job.get("deadline") or "Đang mở tuyển"
 
     lines = [
@@ -889,6 +921,21 @@ def handle_job_salary_inquiry(filters, context):
     }
 
 
+def _extract_job_skill_names(row):
+    """Merge comma-separated `jobs.skills` and normalized `job_skills` without duplicates."""
+    seen_lower = set()
+    merged = []
+    for raw in (row.get("skills"), row.get("normalized_skills")):
+        if not raw:
+            continue
+        for s in str(raw).split(","):
+            s_clean = s.strip()
+            if s_clean and s_clean.lower() not in seen_lower:
+                seen_lower.add(s_clean.lower())
+                merged.append(s_clean)
+    return merged
+
+
 def handle_job_skills_inquiry(filters, context):
     """Tổng hợp các kỹ năng thực tế mà các công việc trên web đang yêu cầu."""
     where, params = build_job_query_conditions(filters)
@@ -897,10 +944,24 @@ def handle_job_skills_inquiry(filters, context):
     with get_cursor() as cur:
         cur.execute(
             f"""
-            SELECT job_id, title, company, location, skills, salary_text, salary_min, salary_max
+            SELECT
+                jobs.job_id,
+                jobs.title,
+                jobs.company,
+                jobs.location,
+                jobs.skills,
+                (
+                    SELECT STRING_AGG(s.skill_name, ', ' ORDER BY s.skill_name)
+                    FROM job_skills js
+                    JOIN skills s ON js.skill_id = s.skill_id
+                    WHERE js.job_id = jobs.job_id
+                ) AS normalized_skills,
+                jobs.salary_text,
+                jobs.salary_min,
+                jobs.salary_max
             FROM jobs
             WHERE {where_sql}
-            ORDER BY job_id DESC
+            ORDER BY jobs.job_id DESC
             """,
             params
         )
@@ -918,14 +979,20 @@ def handle_job_skills_inquiry(filters, context):
         }
 
     skill_counts = {}
+    skill_display = {}
     for r in rows:
-        raw_skills = r["skills"] or ""
-        for s in raw_skills.split(","):
-            s_clean = s.strip()
-            if s_clean:
-                skill_counts[s_clean] = skill_counts.get(s_clean, 0) + 1
+        j = dict(r)
+        for s_clean in _extract_job_skill_names(j):
+            key = s_clean.lower()
+            if key not in skill_display:
+                skill_display[key] = s_clean
+            skill_counts[key] = skill_counts.get(key, 0) + 1
 
-    sorted_skills = sorted(skill_counts.items(), key=lambda x: x[1], reverse=True)
+    sorted_skills = sorted(
+        ((skill_display[k], cnt) for k, cnt in skill_counts.items()),
+        key=lambda x: x[1],
+        reverse=True,
+    )
 
     lines = [
         f"🛠️ YÊU CẦU KỸ NĂNG TỪ NHÀ TUYỂN DỤNG ({filter_desc})",
@@ -946,9 +1013,11 @@ def handle_job_skills_inquiry(filters, context):
         j = dict(r)
         job_ids.append(j["job_id"])
         sal = format_salary(j)
+        job_skills_list = _extract_job_skill_names(j)
+        skills_display = ", ".join(job_skills_list) if job_skills_list else "Đang cập nhật"
         lines.append(
             f"{idx}. {j['title']} — {j['company']} ({j['location']})\n"
-            f"   🔧 Kỹ năng: {j.get('skills') or 'Đang cập nhật'} | 💵 {sal}"
+            f"   🔧 Kỹ năng: {skills_display} | 💵 {sal}"
         )
         actions.append({
             "label": f"#{idx} {j['title']}",

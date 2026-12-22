@@ -3,7 +3,60 @@
    IT CAREER MATCH - GLOBAL UI
 ========================================= */
 
+(function () {
+    const originalFetch = window.fetch;
+    if (typeof originalFetch === "function") {
+        window.fetch = function (input, init = {}) {
+            const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+            const method = (init.method || (input && input.method) || "GET").toUpperCase();
+            const isMutating = !["GET", "HEAD", "OPTIONS", "TRACE"].includes(method);
+            const isSameOrigin = !url.startsWith("http") || url.startsWith(window.location.origin);
+
+            if (isMutating && isSameOrigin) {
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+                if (csrfToken) {
+                    const headers = new Headers(init.headers || {});
+                    if (!headers.has("X-CSRFToken")) {
+                        headers.set("X-CSRFToken", csrfToken);
+                    }
+                    init = { ...init, headers };
+                }
+            }
+            return originalFetch.call(this, input, init);
+        };
+    }
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
+
+    // 0. Dark Mode Toggle
+    const applyTheme = (theme) => {
+        document.documentElement.setAttribute("data-theme", theme);
+        try {
+            localStorage.setItem("icm-theme", theme);
+        } catch (e) {}
+        document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
+            const icon = btn.querySelector("i");
+            const isDark = theme === "dark";
+            btn.setAttribute("aria-pressed", String(isDark));
+            btn.setAttribute("aria-label", isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối");
+            btn.setAttribute("title", isDark ? "Chế độ sáng" : "Chế độ tối");
+            if (icon) {
+                icon.className = isDark ? "bi bi-sun-fill" : "bi bi-moon-stars";
+            }
+        });
+    };
+
+    const initialTheme = document.documentElement.getAttribute("data-theme") || "light";
+    applyTheme(initialTheme);
+
+    document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const current = document.documentElement.getAttribute("data-theme") || "light";
+            applyTheme(current === "dark" ? "light" : "dark");
+        });
+    });
 
     document.addEventListener("keydown", event => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") {

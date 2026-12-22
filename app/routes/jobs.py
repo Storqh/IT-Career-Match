@@ -19,6 +19,7 @@ from database.database import (
     search_jobs,
     get_user_cvs,
     get_cv_by_id,
+    get_user_favourite_job_ids,
 )
 from ai.recommender import recommend_jobs_for_user
 
@@ -47,7 +48,7 @@ def admin_required(f):
 @jobs_bp.route("/")
 def list_jobs():
     """Public job listing with search and filters."""
-    page = request.args.get("page", 1, type=int)
+    page = max(1, request.args.get("page", 1, type=int))
     per_page = 9
 
     # Filters
@@ -73,15 +74,17 @@ def list_jobs():
     locations = get_locations()
     job_types = ["Full-time", "Part-time", "Internship", "Contract", "Remote"]
     levels = ["Intern", "Fresher", "Junior", "Mid", "Senior", "Lead", "Manager"]
+    favourited_job_ids = get_user_favourite_job_ids(session["user_id"]) if "user_id" in session else set()
 
-    return render_template("jobs.html",
+    return render_template("jobs.jinja",
         jobs=result["items"],
         pagination=result,
         filters=filters,
         categories=categories,
         locations=locations,
         job_types=job_types,
-        levels=levels
+        levels=levels,
+        favourited_job_ids=favourited_job_ids
     )
 
 
@@ -113,7 +116,7 @@ def job_detail(job_id):
         user_recommendation = get_recommendation_for_job(user_id, job_id)
         cvs = get_user_cvs(user_id)
 
-    return render_template("job_detail.html",
+    return render_template("job_detail.jinja",
         job=job,
         skills=skills,
         is_favourite=is_favourite,
@@ -132,7 +135,7 @@ def recommendations():
     # Get recommendations from ML
     recommended = recommend_jobs_for_user(user_id, top_k=10)
 
-    return render_template("recommendations.html",
+    return render_template("recommendations.jinja",
         recommendations=recommended
     )
 
@@ -157,7 +160,7 @@ def api_search():
 @admin_required
 def admin_jobs():
     """Admin job management list."""
-    page = request.args.get("page", 1, type=int)
+    page = max(1, request.args.get("page", 1, type=int))
     per_page = 20
 
     status_filter = request.args.get("status", "all")
@@ -167,7 +170,7 @@ def admin_jobs():
 
     result = get_jobs_paginated(page=page, per_page=per_page, filters=filters)
 
-    return render_template("admin/jobs.html",
+    return render_template("admin/jobs.jinja",
         jobs=result["items"],
         pagination=result,
         status_filter=status_filter
@@ -180,9 +183,10 @@ def admin_create_job():
     """Create new job (admin)."""
     if request.method == "GET":
         skills = get_all_skills()
-        return render_template("admin/job_form.html",
+        return render_template("admin/job_form.jinja",
             job=None,
             skills=skills,
+            job_skill_ids=set(),
             job_types=["Full-time", "Part-time", "Internship", "Contract", "Remote"],
             levels=["Intern", "Fresher", "Junior", "Mid", "Senior", "Lead", "Manager"],
             categories=get_categories()
@@ -216,12 +220,19 @@ def admin_create_job():
             flash("Mức lương tối thiểu không được lớn hơn tối đa", "error")
             return redirect(url_for("jobs.admin_create_job"))
 
+    raw_skill_ids = request.form.getlist("skills")
+    parsed_skill_ids = []
+    for raw_sid in raw_skill_ids:
+        try:
+            parsed_skill_ids.append(int(raw_sid))
+        except (TypeError, ValueError):
+            flash("Danh sách kỹ năng không hợp lệ", "error")
+            return redirect(url_for("jobs.admin_create_job")), 400
+
     job_id = create_job(data)
 
-    # Handle skills
-    skill_ids = request.form.getlist("skills")
-    for skill_id in skill_ids:
-        add_job_skill(job_id, int(skill_id))
+    for skill_id in parsed_skill_ids:
+        add_job_skill(job_id, skill_id)
 
     flash("Tạo tin tuyển dụng thành công!", "success")
     return redirect(url_for("jobs.admin_jobs"))
@@ -240,7 +251,7 @@ def admin_edit_job(job_id):
         job_skills = get_job_skills(job_id)
         job_skill_ids = {s["skill_id"] for s in job_skills}
 
-        return render_template("admin/job_form.html",
+        return render_template("admin/job_form.jinja",
             job=job,
             skills=skills,
             job_skill_ids=job_skill_ids,
@@ -272,14 +283,27 @@ def admin_edit_job(job_id):
             flash(f"{field} là bắt buộc", "error")
             return redirect(url_for("jobs.admin_edit_job", job_id=job_id))
 
+    if data["salary_min"] is not None and data["salary_max"] is not None:
+        if data["salary_min"] > data["salary_max"]:
+            flash("Mức lương tối thiểu không được lớn hơn tối đa", "error")
+            return redirect(url_for("jobs.admin_edit_job", job_id=job_id))
+
+    raw_skill_ids = request.form.getlist("skills")
+    parsed_skill_ids = []
+    for raw_sid in raw_skill_ids:
+        try:
+            parsed_skill_ids.append(int(raw_sid))
+        except (TypeError, ValueError):
+            flash("Danh sách kỹ năng không hợp lệ", "error")
+            return redirect(url_for("jobs.admin_edit_job", job_id=job_id)), 400
+
     update_job(job_id, data)
 
     # Update skills
     from database.database import clear_job_skills
     clear_job_skills(job_id)
-    skill_ids = request.form.getlist("skills")
-    for skill_id in skill_ids:
-        add_job_skill(job_id, int(skill_id))
+    for skill_id in parsed_skill_ids:
+        add_job_skill(job_id, skill_id)
 
     flash("Cập nhật tin tuyển dụng thành công!", "success")
     return redirect(url_for("jobs.admin_jobs"))
@@ -294,6 +318,8 @@ def admin_delete_job(job_id):
         abort(404)
 
     delete_job(job_id)
+    if request.accept_mimetypes.best == "application/json" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"success": True, "message": "Đã xoá tin tuyển dụng"})
     flash("Đã xoá tin tuyển dụng", "success")
     return redirect(url_for("jobs.admin_jobs"))
 
@@ -322,6 +348,10 @@ def admin_toggle_job_status(job_id):
 def toggle_favourite(job_id):
     """Add/remove job from favourites."""
     user_id = session["user_id"]
+
+    job = get_job_by_id(job_id)
+    if not job:
+        return jsonify({"success": False, "message": "Tin tuyển dụng không tồn tại"}), 404
 
     from database.database import check_favourite, add_favourite, remove_favourite
 
@@ -372,7 +402,7 @@ def my_applications():
     from database.database import get_user_applications
     applications = get_user_applications(user_id)
 
-    return render_template("my_applications.html", applications=applications)
+    return render_template("my_applications.jinja", applications=applications)
 
 
 @jobs_bp.route("/my-favourites")
@@ -384,4 +414,4 @@ def my_favourites():
     from database.database import get_user_favourites
     favourites = get_user_favourites(user_id)
 
-    return render_template("my_favourites.html", favourites=favourites)
+    return render_template("my_favourites.jinja", favourites=favourites)

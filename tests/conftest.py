@@ -13,7 +13,6 @@ from app import create_app
 def app():
     """Create Flask app for testing."""
     app = create_app("testing")
-    app.config["TESTING"] = True
     return app
 
 

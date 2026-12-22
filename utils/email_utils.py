@@ -295,6 +295,7 @@ IT Career Match
 
 def _html_to_text(html: str) -> str:
     """Simple HTML to text conversion."""
+    import html as html_lib
     import re
     # Remove scripts and styles
     html = re.sub(r'<script.*?</script>', '', html, flags=re.DOTALL)
@@ -305,7 +306,7 @@ def _html_to_text(html: str) -> str:
     # Remove remaining tags
     html = re.sub(r'<[^>]+>', '', html)
     # Decode entities
-    html = html.replace('&nbsp;', ' ').replace('&', '&').replace('<', '<').replace('>', '>')
+    html = html_lib.unescape(html).replace('\xa0', ' ')
     # Clean whitespace
     html = re.sub(r'\n\s*\n', '\n\n', html)
     return html.strip()
