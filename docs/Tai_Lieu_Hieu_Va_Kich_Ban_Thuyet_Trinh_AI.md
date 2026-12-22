@@ -9,7 +9,7 @@
 
 | # | Module | Làm nhiệm vụ gì? | Cách làm & Con số cốt lõi | Mở code & dòng |
 |---|---|---|---|---|
-| **1** | **Đọc CV & Nhặt kỹ năng** | Rút chữ từ PDF/Word và bóc tên kỹ năng | Giữ `+ # .` (`C++`, `C#`, `.NET`); Bắt trọn từ (`\b`) chống dính `JavaScript`→`Java`; **`267`** skills + **`126`** viết tắt | [cv_parser.py](../ai/cv_parser.py) (`L4–L27`)<br>[text_preprocessing.py](../ai/text_preprocessing.py) (`L4–L41`)<br>[skill_extractor.py](../ai/skill_extractor.py) (`L7`, `L322`, `L480`, `L515`) |
+| **1** | **Đọc CV & Nhặt kỹ năng** | Rút chữ từ PDF/Word và bóc tên kỹ năng | Giữ `+ # .` (`C++`, `C#`, `.NET`); Bắt trọn từ (`\b`) chống dính `JavaScript`→`Java`; **`266`** skills + **`126`** viết tắt | [cv_parser.py](../ai/cv_parser.py) (`L4–L27`)<br>[text_preprocessing.py](../ai/text_preprocessing.py) (`L4–L41`)<br>[skill_extractor.py](../ai/skill_extractor.py) (`L7`, `L322`, `L480`, `L515`) |
 | **2** | **Đoán 7 nhóm nghề** | Phân loại CV vào **7 nhóm nghề IT** | TF-IDF (`2000`, `1-2 gram`) + Hồi quy Logistic `balanced` trên **`275`** CV (`80/20`) → **`83.64%`**; ngưỡng `0.6` | [career_classifier.py](../ai/career_classifier.py) (`L46`, `L57–L60`, `L176–L250`, `L252`) |
 | **3** | **So khớp 3 cấp độ** | Khớp cả kỹ năng đồng nghĩa/gần nghĩa | Cấp 1 Trùng y hệt → Cấp 2 Viết tắt (`126`) → Cấp 3 Gần nghĩa `MiniLM` (`≥ 0.75`); cache **`277`** kỹ năng | [skill_matcher.py](../ai/skill_matcher.py) (`L17–L56`, `L141`, `L158`)<br>[embeddings_cache.py](../ai/embeddings_cache.py) (`L18`, `L57`, `L132`) |
 | **4** | **Chấm điểm 6 tiêu chí** | Xếp hạng Job thang **`0–100`** | `30%` Nội dung + `25%` Trùng y hệt + `25%` Gần nghĩa + `10%` Ngành + `5%` Tin mới (`30` ngày) + `5%` Lương | [ranking.py](../ai/ranking.py) (`L16–L38`, `L84–L192`)<br>[recommender.py](../ai/recommender.py) (`L283–L440`) |
@@ -28,7 +28,7 @@
 
 | Thuật toán (Tên kỹ thuật) | Tại sao chọn thay vì cách khác? | Ưu điểm | Nhược điểm |
 |---|---|---|---|
-| **1. Bắt trọn từ + Từ điển** *(Pre-compiled Regex `\b` + `SKILL_ALIASES`)* | Chạy cực nhanh không cần gọi LLM; kiểm soát chính xác ranh giới từ để `JavaScript` không dính `Java`, `MySQL` không tách `SQL`. | • Chính xác cao với tên đã có<br>• Tốc độ `<1ms`, 0đ chi phí<br>• Dễ kiểm thử từng trường hợp | • Phụ thuộc bộ từ điển: công nghệ mới tinh ngoài `267` skill phải cập nhật thêm. |
+| **1. Bắt trọn từ + Từ điển** *(Pre-compiled Regex `\b` + `SKILL_ALIASES`)* | Chạy cực nhanh không cần gọi LLM; kiểm soát chính xác ranh giới từ để `JavaScript` không dính `Java`, `MySQL` không tách `SQL`. | • Chính xác cao với tên đã có<br>• Tốc độ `<1ms`, 0đ chi phí<br>• Dễ kiểm thử từng trường hợp | • Phụ thuộc bộ từ điển: công nghệ mới tinh ngoài `266` skill phải cập nhật thêm. |
 | **2. Chấm từ đắt giá + Hồi quy Logistic** *(`TfidfVectorizer` + `LogisticRegression(class_weight="balanced")`)* | Dữ liệu chỉ có **`275`** CV mẫu — nếu dùng mạng sâu (BERT/Deep Learning) rất dễ học vẹt (*overfit*) và nặng RAM khi deploy server miễn phí. `balanced` giúp ngành ít CV (`AI/ML` 15, `Bảo mật` 19) không bị ngành đông (`Other IT` 99) đè bẹp. | • Nhẹ vài MB, suy luận vài ms<br>• Ít học vẹt trên tập nhỏ<br>• Đạt **`83.64%`** (46/55) trên test độc lập | • Kém đi khi CV viết quá ngắn, sai chính tả nhiều hoặc dùng từ hoàn toàn mới chưa từng gặp khi học. |
 | **3. Biến kỹ năng thành số để đo gần nghĩa** *(Sentence Transformer `paraphrase-multilingual-MiniLM-L12-v2`)* | Nếu chỉ so chữ giống nhau, ứng viên biết `PyTorch` nộp vào việc cần `TensorFlow` sẽ bị 0 điểm. Chọn `MiniLM-L12-v2` vì nhẹ hơn các model lớn và hiểu được cả tiếng Anh lẫn tiếng Việt. | • Không chấm 0 oan cho kỹ năng cùng họ<br>• Đã tính sẵn `277` vector vào `.npy` nên tra tức thì | • Nặng bộ nhớ hơn so chữ thường (~50MB RAM cache) nếu gặp nhiều từ lạ chưa có sẵn trong file cache. |
 | **4. Tổng hợp tuyến tính 6 tiêu chí** *(`RankingEngine` 6 trọng số)* | Một tiêu chí duy nhất không phản ánh đủ (chỉ xem text thì bỏ qua tin cũ quá hạn hoặc lệch lương). Trọng số tuyến tính cho phép cộng từng phần rõ ràng để tầng giải thích chỉ ra chính xác điểm nào kéo điểm lên. | • Minh bạch 100%, dễ giải thích<br>• Dễ điều chỉnh tỷ lệ `%` khi muốn ưu tiên tiêu chí mới | • Trọng số hiện đang cố định theo kinh nghiệm thiết kế, chưa tự học từ hành vi click/ứng tuyển của số đông người dùng. |
@@ -41,7 +41,7 @@
 |---|---|---|
 | **Đo thật từ dữ liệu** | **`289 → 275` CV mẫu** (7 nhóm: `99, 49, 36, 35, 22, 19, 15`) | File gốc [data/career_dataset.csv](../data/career_dataset.csv) (`289` dòng dữ liệu) được làm sạch thành [data/career_preprocessed.csv](../data/career_preprocessed.csv) (`275` mẫu sạch). |
 | **Đo thật khi test** | **`83.64%` Accuracy** (`46/55`), Precision `83.94%`, Recall `83.64%`, F1 `83.43%` | Trong [ai/career_classifier.py](../ai/career_classifier.py) (`L204–L245`), tách `test_size=0.2` có phân tầng `stratify=y` (220 train / 55 test) *trước khi* fit TF-IDF, nên đo hoàn toàn độc lập trên `55` CV chưa từng học. |
-| **Đếm từ code/DB** | **`267` kỹ năng chuẩn, `126` viết tắt, `277` vector cache, `43` bộ tài liệu, `16` chủ đề Chatbot** | Đếm trực tiếp từ `SKILL_LIST` & `SKILL_ALIASES` ([skill_extractor.py](../ai/skill_extractor.py)), `models/skill_names.json`, `RESOURCE_MAPPINGS` ([learning_resources.py](../ai/learning_resources.py)), [knowledge_base.json](../ai/chatbot/knowledge_base.json). Nhu cầu tuyển dụng (`market_demand`) đếm live từ bảng `job_skills` trong PostgreSQL. |
+| **Đếm từ code/DB** | **`266` kỹ năng chuẩn, `126` viết tắt, `277` vector cache, `43` bộ tài liệu, `16` chủ đề Chatbot** | Đếm trực tiếp từ `SKILL_LIST` & `SKILL_ALIASES` ([skill_extractor.py](../ai/skill_extractor.py)), `models/skill_names.json`, `RESOURCE_MAPPINGS` ([learning_resources.py](../ai/learning_resources.py)), [knowledge_base.json](../ai/chatbot/knowledge_base.json). Nhu cầu tuyển dụng (`market_demand`) đếm live từ bảng `job_skills` trong PostgreSQL. |
 | **Đo kiểm thử thật** | **`111 / 111` Pytest**, **`21 / 21` trang UI** | Kết quả chạy trực tiếp bộ test [tests/](../tests) và script kiểm thử giao diện [test_ui_comprehensive.py](../test_ui_comprehensive.py). |
 | **Tham số thiết kế** | **Trọng số `30 / 25 / 25 / 10 / 5 / 5%`** | Đặt trong `RankingWeights` ([ai/ranking.py](../ai/ranking.py) `L16–L23`) theo nguyên tắc **80%** cho chất lượng CV & kỹ năng (`30%` nội dung + `25%` khớp thẳng + `25%` gần nghĩa) và **20%** cho bối cảnh (`10%` ngành + `5%` tin mới + `5%` lương). Có thể đổi ngay tại class này. |
 | **Tham số thiết kế** | **Ngưỡng `60%` (`0.6`) & `75%` (`0.75`)** | `confidence_threshold=0.6` ([career_classifier.py](../ai/career_classifier.py) `L57`): cao hơn hẳn mức đoán mò 7 lớp (`1/7 ≈ 14.3%`) để tránh cộng nhầm điểm ngành. `DEFAULT_SEMANTIC_THRESHOLD=0.75` ([skill_matcher.py](../ai/skill_matcher.py) `L20`): ngưỡng thực nghiệm đủ chặt để giữ `PyTorch ≈ TensorFlow` và loại các cặp khác hẳn nhau. |
@@ -57,8 +57,8 @@
 - **🗣️ Lời nói đầy đủ:**
   > "Em xin chào cô và các bạn. Hôm nay em đại diện Nhóm 4 xin phép trình bày phần **Các chức năng AI và Hệ thống Gợi ý việc làm** trong đồ án **IT Career Match** ạ.
   > Nói một cách đơn giản, hệ thống này giúp sinh viên ngành Công nghệ Thông tin làm trọn 4 bước tự động: **đọc file CV → đoán xem mình hợp nhóm nghề nào → chấm điểm gợi ý việc làm phù hợp → và chỉ rõ kỹ năng nào còn thiếu để học bổ sung**.
-  > Trên màn hình là 4 con số chính của phần AI bọn em làm được: bộ từ điển **267 kỹ năng IT** kèm **126 tên viết tắt**, mô hình đoán **7 nhóm nghề đạt độ chính xác 83.64%**, bộ chấm điểm việc làm theo **6 tiêu chí**, và toàn bộ hệ thống đã vượt qua **111 bài test tự động**. Để thấy rõ vì sao cần làm AI thay vì tìm kiếm bình thường, em xin phép sang Slide tiếp theo ạ."
-- **👉 Trên màn hình:** Chỉ tay lần lượt qua 4 ô số (`267`, `83.64%`, `6 Tiêu chí`, `111 Bài test`).
+  > Trên màn hình là 4 con số chính của phần AI bọn em làm được: bộ từ điển **266 kỹ năng IT** kèm **126 tên viết tắt**, mô hình đoán **7 nhóm nghề đạt độ chính xác 83.64%**, bộ chấm điểm việc làm theo **6 tiêu chí**, và toàn bộ hệ thống đã vượt qua **111 bài test tự động**. Để thấy rõ vì sao cần làm AI thay vì tìm kiếm bình thường, em xin phép sang Slide tiếp theo ạ."
+- **👉 Trên màn hình:** Chỉ tay lần lượt qua 4 ô số (`266`, `83.64%`, `6 Tiêu chí`, `111 Bài test`).
 
 ---
 
@@ -77,7 +77,7 @@
 ### Slide 3 — Quy trình AI hoạt động từ đầu đến cuối *(~50 giây)*
 - **🗣️ Lời nói đầy đủ:**
   > "Thưa cô, đây là bức tranh tổng thể 9 bước chạy từ lúc sinh viên đưa CV vào cho đến khi ra kết quả gợi ý.
-  > Ở hàng trên, khi người dùng nộp file PDF, Word hoặc dán chữ trực tiếp: Bước 1 hệ thống rút chữ ra; Bước 2 nhặt sạch **267 kỹ năng** và quy các từ viết tắt về tên chuẩn; Bước 3 đưa vào mô hình máy học để đoán xem CV hợp với nhóm nghề nào trong **7 nghề**; Bước 4 so khớp kỹ năng cả trùng hệt lẫn gần nghĩa với từng công việc; rồi Bước 5 chấm điểm tổng hợp theo **6 tiêu chí** trên thang 0 đến 100.
+  > Ở hàng trên, khi người dùng nộp file PDF, Word hoặc dán chữ trực tiếp: Bước 1 hệ thống rút chữ ra; Bước 2 nhặt sạch **266 kỹ năng** và quy các từ viết tắt về tên chuẩn; Bước 3 đưa vào mô hình máy học để đoán xem CV hợp với nhóm nghề nào trong **7 nghề**; Bước 4 so khớp kỹ năng cả trùng hệt lẫn gần nghĩa với từng công việc; rồi Bước 5 chấm điểm tổng hợp theo **6 tiêu chí** trên thang 0 đến 100.
   > Xuống hàng dưới, với các công việc cao điểm nhất, Bước 6 tìm xem bạn đang thiếu kỹ năng gì; Bước 7 tự viết lời giải thích bằng tiếng Việt để bạn hiểu vì sao mình hợp hay chưa hợp; Bước 8 xếp sẵn lộ trình học miễn phí; và Bước 9 lưu kết quả xuống cơ sở dữ liệu cũng như kết nối với Chatbot tư vấn.
   > Một điểm nhỏ nhưng rất thực tế là ở dòng cuối ạ: nếu sinh viên mới lập tài khoản **chưa kịp tải CV lên**, hệ thống vẫn tự lấy kỹ năng bạn ấy chọn trong Hồ sơ cá nhân để gợi ý bình thường chứ không bị trống trang."
 - **👉 Trên màn hình:** Đưa tay/chuột đi theo mũi tên từ ô 1 → ô 5 rồi xuống ô 6 → ô 9.
@@ -89,9 +89,9 @@
 - **🗣️ Lời nói đầy đủ:**
   > "Đi vào chi tiết Bước 1 là đọc và nhặt kỹ năng từ CV.
   > Sau khi rút chữ từ file PDF hoặc Word, tụi em xóa bớt email và link web cho đỡ nhiễu, nhưng **chủ ý giữ lại 3 ký tự đặc biệt là dấu cộng `+`, dấu thăng `#` và dấu chấm `.`** — vì nếu xóa sạch dấu câu như văn bản thường thì `C++` hay `C#` sẽ biến thành chữ `C`, còn `.NET` hay `Node.js` sẽ bị gãy tên.
-  > Tiếp theo, ở phần nhặt kỹ năng, nhóm em chọn **thuật toán bắt trọn từ kết hợp từ điển** gồm **267 kỹ năng** và **126 tên viết tắt**. Vì sao tụi em không dùng kiểu tìm chuỗi đơn giản như `if 'java' in text` hay gọi AI lớn như GPT để đọc CV? Vì cách bắt trọn từ chạy dưới **1 mili-giây**, hoàn toàn miễn phí và không bao giờ tự bịa thêm kỹ năng không có trong CV.
+  > Tiếp theo, ở phần nhặt kỹ năng, nhóm em chọn **thuật toán bắt trọn từ kết hợp từ điển** gồm **266 kỹ năng** và **126 tên viết tắt**. Vì sao tụi em không dùng kiểu tìm chuỗi đơn giản như `if 'java' in text` hay gọi AI lớn như GPT để đọc CV? Vì cách bắt trọn từ chạy dưới **1 mili-giây**, hoàn toàn miễn phí và không bao giờ tự bịa thêm kỹ năng không có trong CV.
   > Cô có thể thấy kết quả kiểm tra ở bảng bên phải: gặp chữ `'JavaScript dev'` hệ thống chỉ lấy đúng `javascript` chứ không dính nhầm `java`; gặp `'MySQL'` không tách nhầm thành `sql`; gặp chữ `'Rustacean'` thì bỏ qua không nhầm là biết ngôn ngữ `rust`; còn gặp viết tắt `'k8s, ts'` thì tự đổi về `kubernetes, typescript`.
-  > Tất nhiên cách này cũng có **nhược điểm** là khi thị trường ra công nghệ mới tinh ngoài bộ 267 kỹ năng thì tụi em cần bổ sung thêm vào từ điển ạ."
+  > Tất nhiên cách này cũng có **nhược điểm** là khi thị trường ra công nghệ mới tinh ngoài bộ 266 kỹ năng thì tụi em cần bổ sung thêm vào từ điển ạ."
 - **👉 Trên màn hình:** Chỉ vào 3 bước bên trái rồi chỉ qua 4 dòng bảng bên phải và thanh Ưu/Nhược ở đáy.
 - **📍 Code (nếu cô hỏi):** [ai/text_preprocessing.py](../ai/text_preprocessing.py) (`L28–L32`), [ai/skill_extractor.py](../ai/skill_extractor.py) (`_build_skill_pattern` `L480`, `extract_skills` `L515`).
 
@@ -192,7 +192,7 @@
 ### Slide 14 — Tất cả các con số trong bài ở đâu ra? *(~55 giây)*
 - **🗣️ Lời nói đầy đủ:**
   > "Thưa cô, để trả lời rõ ràng câu hỏi **'tất cả các con số trên slide từ đâu mà có?'**, tụi em tách riêng thành 2 cột rất minh bạch trên Slide 14:
-  > **Bên trái là những con số ĐO THẬT từ dữ liệu và chạy kiểm tra:** `289` CV gốc lọc sạch thành `275` CV mẫu trong file CSV; tỷ lệ đoán đúng `83.64%` (`46/55`) là đo hoàn toàn độc lập trên `20%` tập test tách riêng từ đầu chứ không cho máy học trước; `267` kỹ năng, `126` viết tắt, `43` tài liệu, `16` chủ đề là đếm trực tiếp từ code; còn `111` bài test và `21` trang web là kết quả chạy kiểm thử thật.
+  > **Bên trái là những con số ĐO THẬT từ dữ liệu và chạy kiểm tra:** `289` CV gốc lọc sạch thành `275` CV mẫu trong file CSV; tỷ lệ đoán đúng `83.64%` (`46/55`) là đo hoàn toàn độc lập trên `20%` tập test tách riêng từ đầu chứ không cho máy học trước; `266` kỹ năng, `126` viết tắt, `43` tài liệu, `16` chủ đề là đếm trực tiếp từ code; còn `111` bài test và `21` trang web là kết quả chạy kiểm thử thật.
   > **Bên phải là các THAM SỐ THIẾT KẾ có căn cứ thực tế và sửa lại được dễ dàng:** ví dụ tỷ lệ `30/25/25/10/5/5%` theo nguyên tắc `80%` chuyên môn + `20%` bối cảnh; chu kỳ tin mới `30` ngày lấy theo chuẩn 1 đợt tuyển dụng 1 tháng; ngưỡng tin cậy `60%` và gần nghĩa `75%` để cân bằng giữa không đoán bừa và không bỏ sót quá nhiều; hay thưởng ngành `+20%` và lộ trình `2 + 4 + 4` tuần ước lượng cho sinh viên tự học ạ."
 - **👉 Trên màn hình:** Chỉ rõ ranh giới giữa Cột 1 (*Đo thật*) và Cột 2 (*Tham số thiết kế*).
 

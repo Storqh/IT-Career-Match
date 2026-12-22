@@ -1,14 +1,16 @@
 # 🎯 IT Career Match
 
-## Personalized Job Recommendation System for IT Students
+## Hệ thống gợi ý việc làm cá nhân hóa cho sinh viên IT tích hợp AI
 
-**IT Career Match** là hệ thống web hỗ trợ sinh viên Công nghệ Thông tin phân tích CV, xác định nhóm nghề nghiệp phù hợp và gợi ý công việc IT dựa trên kỹ năng, nội dung CV và Machine Learning / NLP. Hệ thống kết hợp **Natural Language Processing (NLP)**, **Machine Learning**, **Multi-Signal Hybrid Ranking (TF-IDF + Semantic Embeddings)** và **Learning Resource Recommendation**.
+**IT Career Match** là đồ án cuối kỳ môn **Một số vấn đề trong Công nghệ Phần mềm** (Khoa Kỹ thuật và Khoa học Máy tính, Trường Đại học Quốc tế Sài Gòn — SIU, HK1 năm học 2026–2027), do **Nhóm 4** thực hiện dưới sự hướng dẫn của **ThS. Nguyễn Thủy An**. Hệ thống kết hợp **Natural Language Processing (NLP)**, **Machine Learning**, **Multi-Signal Hybrid Ranking (TF-IDF + Semantic Embeddings)** và **Learning Resource Recommendation**.
 
 ---
 
-## 🌐 Live Demo
+## 🌐 Live Demo & Quản lý Dự án
 
-**Website:** https://it-career-match.onrender.com
+- **Website:** https://it-career-match.onrender.com
+- **Bảng Trello (Agile/Scrum — 7 Sprints / 14 tuần / 56 thẻ / 152 SP):** https://trello.com/b/1qpoYKdH
+- **GitHub Repository:** https://github.com/Storqh/IT-Career-Match
 
 > Website được triển khai trên Render Free nên lần truy cập đầu tiên có thể cần thời gian để server khởi động (cold start ~30-60s).
 
@@ -32,7 +34,7 @@
 #### 📄 Phân tích CV (CV Analysis)
 - **Upload CV**: Hỗ trợ PDF (`pdfplumber` / `pypdf`) và DOCX (`python-docx`), tối đa `5MB`, kéo-thả file, chuẩn hóa tên file an toàn (`safe_upload_filename`)
 - **Nhập CV thủ công**: Dán nội dung CV trực tiếp để AI trích xuất kỹ năng (`parse_text.jinja`)
-- **Trích xuất & so khớp kỹ năng**: Dictionary matching kết hợp chuẩn hóa văn bản và Semantic Embeddings
+- **Trích xuất & so khớp kỹ năng**: Dictionary matching (**266 kỹ năng IT duy nhất / 277 mục gốc**, **126 biến thể viết tắt**) kết hợp Regex word-boundary và Semantic Embeddings (cache **277** vectors)
 - **Lưu trữ nhiều CV**: Quản lý, xem chi tiết, tải hoặc xóa CV đã upload
 
 #### 🤖 Dự đoán nghề nghiệp (Career Prediction)
@@ -65,7 +67,7 @@
 - Gợi ý **khóa học/tài liệu miễn phí** cho từng kỹ năng còn thiếu:
   - freeCodeCamp, Coursera (audit), YouTube, Official Docs, GitHub
   - Hỗ trợ tiếng Anh & tiếng Việt
-  - Đã curate 60+ kỹ năng IT phổ biến
+  - Đã biên soạn tài nguyên học tập cho **43 kỹ năng IT phổ biến** kèm **6 nguồn tài nguyên dự phòng** (`GENERIC_RESOURCES`)
 - **Learning Path** (Lộ trình học) tự động theo thứ tự tiên quyết:
   - Phase 1: Cơ bản (Prerequisites)
   - Phase 2: Core Skills
@@ -614,12 +616,29 @@ Dự án được xây dựng nhằm nghiên cứu và áp dụng:
 
 ---
 
-## 👨‍💻 Author
+## 📦 Tài liệu & Báo cáo đính kèm (`docs/`)
 
-**Nhóm 4**  
-GitHub: [Storqh](https://github.com/Storqh)
+| Tệp tài liệu | Nội dung |
+| :--- | :--- |
+| [Bao_Cao_Do_An_IT_Career_Match.docx](docs/Bao_Cao_Do_An_IT_Career_Match.docx) | Báo cáo đồ án cuối kỳ (6 chương, 4 phụ lục, 91 bảng, 10 sơ đồ, đồng bộ 14 tuần / 7 Sprints) |
+| [Trello_Board_IT_Career_Match_14Tuan.csv](docs/Trello_Board_IT_Career_Match_14Tuan.csv) | Dữ liệu 56 thẻ Trello (`SP1-01` → `SP7-08`, 152 SP) chuẩn Blue Cat Importer |
+| [Huong_Dan_Tao_Bang_Trello_Khop_Bao_Cao.md](docs/Huong_Dan_Tao_Bang_Trello_Khop_Bao_Cao.md) | Hướng dẫn tạo và vận hành bảng Trello 5 cột, 6 nhãn |
+| [Thuyet_Trinh_AI_IT_Career_Match_v2.pptx](docs/Thuyet_Trinh_AI_IT_Career_Match_v2.pptx) | Slide thuyết trình các chức năng AI (16 slides kèm Speaker Notes) |
+| [Tai_Lieu_Hieu_Va_Kich_Ban_Thuyet_Trinh_AI.md](docs/Tai_Lieu_Hieu_Va_Kich_Ban_Thuyet_Trinh_AI.md) | Sổ tay đọc hiểu thuật toán, lý do chọn và kịch bản thuyết trình chi tiết |
 
-**IT Career Match — Personalized Job Recommendation System for IT Students**
+---
+
+## 👨‍💻 Author & Phân công Nhóm 4 (152 SP)
+
+- **Giảng viên hướng dẫn:** ThS. Nguyễn Thủy An
+- **Trần Quốc Huy** (84802503708 — 25DPM) — Scrum Master / AI & Security Lead (**73 SP**)
+- **Nguyễn Thạch Lê Hoàn** (84802503706 — 25DPM) — Backend & Database Developer (**34 SP**)
+- **Nguyễn Văn Phú Bình** — Frontend & QA Engineer (**31 SP**)
+- **Nguyễn Quang** (84802504185 — 25DPM) — Business Analyst / Data & Docs (**14 SP**)
+
+GitHub: [Storqh/IT-Career-Match](https://github.com/Storqh/IT-Career-Match) | Trello: [Board công khai](https://trello.com/b/1qpoYKdH)
+
+**IT Career Match — Hệ thống gợi ý việc làm cá nhân hóa cho sinh viên IT tích hợp AI**
 
 ---
 
