@@ -1,4 +1,43 @@
 document.addEventListener("DOMContentLoaded", () => {
+    const STORAGE_KEY = "it_career_match_chatbot_state_v1";
+
+    function clearStoredState() {
+        try {
+            sessionStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+            // Bỏ qua lỗi nếu trình duyệt chặn sessionStorage
+        }
+    }
+
+    function getCsrfToken() {
+        const token = document
+            .querySelector('meta[name="csrf-token"]')
+            ?.getAttribute("content");
+        return typeof token === "string" ? token.trim() : "";
+    }
+
+    // Clear persisted chat history on logout so it is not leaked to the next user in the same tab
+    document.addEventListener("submit", event => {
+        const submittedForm = event.target;
+        if (!(submittedForm instanceof HTMLFormElement)) return;
+
+        const actionUrl =
+            submittedForm.getAttribute("action") || submittedForm.action || "";
+        if (!actionUrl) return;
+
+        let isLogout = false;
+        try {
+            const parsed = new URL(actionUrl, window.location.origin);
+            isLogout = parsed.pathname.endsWith("/logout");
+        } catch (err) {
+            isLogout = String(actionUrl).endsWith("/logout");
+        }
+
+        if (isLogout) {
+            clearStoredState();
+        }
+    });
+
     const toggle = document.getElementById("chatbotToggle");
     const close = document.getElementById("chatbotClose");
     const resetButton = document.getElementById("chatbotReset");
@@ -16,7 +55,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    const STORAGE_KEY = "it_career_match_chatbot_state_v1";
     const initialMessageNodes = Array.from(messages.children).map(node =>
         node.cloneNode(true)
     );
@@ -168,28 +206,64 @@ document.addEventListener("DOMContentLoaded", () => {
     resetButton?.addEventListener("click", async () => {
         if (busy) return;
 
-        historyItems = [];
-        currentSuggestions = null;
-        restoreInitialMessages();
-        restoreInitialSuggestions();
+        busy = true;
+        input.disabled = true;
+        sendButton.disabled = true;
+        resetButton.disabled = true;
 
         try {
-            sessionStorage.removeItem(STORAGE_KEY);
-        } catch (err) {
-            // ignore
-        }
+            const headers = {};
+            const csrfToken = getCsrfToken();
+            if (csrfToken) {
+                headers["X-CSRFToken"] = csrfToken;
+            }
 
-        try {
-            await fetch("/api/chatbot/reset", {
+            const response = await fetch("/api/chatbot/reset", {
                 method: "POST",
+                headers,
                 credentials: "same-origin"
             });
-        } catch (err) {
-            // ignore
-        }
 
-        input.focus();
-        scrollToBottom();
+            if (!response.ok) {
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (parseErr) {
+                    data = null;
+                }
+
+                const errorMessage =
+                    data && typeof data.error === "string" && data.error.trim()
+                        ? data.error.trim()
+                        : "Không thể làm mới cuộc trò chuyện. Vui lòng thử lại sau.";
+                console.error("Chatbot reset failed:", response.status, errorMessage);
+                renderMessageDOM(errorMessage, "bot");
+                window.ICMToast?.(errorMessage, "error");
+                return;
+            }
+
+            historyItems = [];
+            currentSuggestions = null;
+            restoreInitialMessages();
+            restoreInitialSuggestions();
+            clearStoredState();
+        } catch (err) {
+            const errorMessage =
+                "Không thể làm mới cuộc trò chuyện. Vui lòng thử lại sau.";
+            console.error("Chatbot reset error:", err);
+            renderMessageDOM(errorMessage, "bot");
+            window.ICMToast?.(errorMessage, "error");
+        } finally {
+            busy = false;
+            input.disabled = false;
+            sendButton.disabled = false;
+            resetButton.disabled = false;
+
+            if (!windowEl.hidden) {
+                input.focus();
+            }
+            scrollToBottom();
+        }
     });
 
     document.addEventListener("keydown", event => {
@@ -347,11 +421,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const typing = showTyping();
 
         try {
+            const headers = {
+                "Content-Type": "application/json"
+            };
+            const csrfToken = getCsrfToken();
+            if (csrfToken) {
+                headers["X-CSRFToken"] = csrfToken;
+            }
+
             const response = await fetch("/api/chatbot", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers,
                 credentials: "same-origin",
                 body: JSON.stringify({
                     message: question

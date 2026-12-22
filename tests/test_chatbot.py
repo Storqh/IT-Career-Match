@@ -596,6 +596,85 @@ class TestChatbotFlaskAPI:
         assert resp.status_code == 200
         assert len(resp.get_json()["history"]) == 1
 
+    def test_csrf_protection_on_chatbot_and_reset_when_enabled(self):
+        from app import create_app
+        from utils.security import CSRF_SESSION_KEY
+
+        csrf_app = create_app("testing")
+        csrf_app.config["WTF_CSRF_ENABLED"] = True
+
+        with csrf_app.test_client() as client:
+            # Missing CSRF token -> 400 on both endpoints
+            r_chat_missing = client.post(
+                "/api/chatbot",
+                json={"message": "CV của tôi đang như thế nào?"},
+            )
+            assert r_chat_missing.status_code == 400
+            assert "error" in r_chat_missing.get_json()
+
+            r_reset_missing = client.post("/api/chatbot/reset")
+            assert r_reset_missing.status_code == 400
+            assert "error" in r_reset_missing.get_json()
+
+            # Valid X-CSRFToken matching session -> 200 on both endpoints
+            valid_token = "test-csrf-token-value-123456"
+            with client.session_transaction() as sess:
+                sess[CSRF_SESSION_KEY] = valid_token
+
+            r_chat_ok = client.post(
+                "/api/chatbot",
+                json={"message": "CV của tôi đang như thế nào?"},
+                headers={"X-CSRFToken": valid_token},
+            )
+            assert r_chat_ok.status_code == 200
+            assert "reply" in r_chat_ok.get_json()
+
+            r_reset_ok = client.post(
+                "/api/chatbot/reset",
+                headers={"X-CSRFToken": valid_token},
+            )
+            assert r_reset_ok.status_code == 200
+            assert r_reset_ok.get_json()["status"] == "ok"
+
+    def test_rate_limiting_on_chatbot_returns_429_and_resets_cleanly(self):
+        from app import create_app
+        from utils.security import rate_limiter
+
+        rl_app = create_app("testing")
+        # Enable rate limiter by setting TESTING=False after app creation (no DB pool needed)
+        rl_app.config["TESTING"] = False
+        rate_limiter.reset()
+
+        try:
+            with rl_app.test_client() as client:
+                for i in range(30):
+                    resp = client.post(
+                        "/api/chatbot",
+                        json={"message": "CV của tôi đang như thế nào?"},
+                        environ_base={"REMOTE_ADDR": "198.51.100.42"},
+                    )
+                    assert resp.status_code == 200, f"Request {i + 1} unexpectedly failed: {resp.status_code}"
+
+                blocked = client.post(
+                    "/api/chatbot",
+                    json={"message": "CV của tôi đang như thế nào?"},
+                    environ_base={"REMOTE_ADDR": "198.51.100.42"},
+                )
+                assert blocked.status_code == 429
+                assert "error" in blocked.get_json()
+        finally:
+            rate_limiter.reset()
+
+        # Verify reset restored clean state for subsequent requests
+        with rl_app.test_client() as client:
+            after_reset = client.post(
+                "/api/chatbot",
+                json={"message": "CV của tôi đang như thế nào?"},
+                environ_base={"REMOTE_ADDR": "198.51.100.42"},
+            )
+            assert after_reset.status_code == 200
+        rate_limiter.reset()
+
 
 # =========================================================
 # 9. Frontend Template, JS XSS Safety & CSS Checks
@@ -605,7 +684,7 @@ class TestFrontendAssetsContract:
     """Verify frontend chatbot template, XSS-safe JS rendering, and CSS rules."""
 
     def test_chatbot_template_has_reset_and_updated_suggestions(self):
-        html = (PROJECT_ROOT / "templates/components/chatbot.html").read_text(encoding="utf-8")
+        html = (PROJECT_ROOT / "templates/components/chatbot.jinja").read_text(encoding="utf-8")
         assert 'id="chatbotReset"' in html
         assert "chatbot-header-actions" in html
         assert 'data-question="Tìm việc làm Backend ở TP.HCM"' in html
@@ -622,6 +701,10 @@ class TestFrontendAssetsContract:
         assert "chatbot-actions" in js
         assert "chatbot-action-link" in js
         assert "chatbot-bubble-text" in js
+        assert "X-CSRFToken" in js
+        assert 'meta[name="csrf-token"]' in js
+        assert "/logout" in js
+        assert "sessionStorage.removeItem" in js
 
     def test_chatbot_css_has_multiline_and_inline_strong_and_actions(self):
         css = (PROJECT_ROOT / "static/css/chatbot.css").read_text(encoding="utf-8")
@@ -632,3 +715,4 @@ class TestFrontendAssetsContract:
         assert ".chatbot-header-actions" in css
         assert ".chatbot-actions" in css
         assert ".chatbot-action-link" in css
+        assert '[data-theme="dark"]' in css
