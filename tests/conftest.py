@@ -12,7 +12,7 @@ from app import create_app
 @pytest.fixture(scope="session")
 def app():
     """Create Flask app for testing."""
-    app = create_app()
+    app = create_app("testing")
     app.config["TESTING"] = True
     return app
 

@@ -1,14 +1,13 @@
 """
 Chatbot Engine - Rule-based chatbot with externalized knowledge base
 Loads knowledge from JSON file, provides Vietnamese diacritic normalization,
-keyword matching, and context-aware responses.
+keyword matching, context-aware responses, and delegates structured responses
+to the PostgreSQL job-search & Q&A router.
 """
 import json
 import re
-import unicodedata
 from pathlib import Path
-from typing import List, Dict, Optional
-from functools import lru_cache
+from typing import List, Dict, Optional, Tuple
 
 from database.database import save_chat_message, get_user_skills, get_user_cvs
 
@@ -121,34 +120,68 @@ def reload_knowledge_base():
 # Matching Logic
 # =========================================================
 
+def _contains_whole_phrase(text: str, phrase: str) -> bool:
+    """Check if phrase appears in text on word boundaries."""
+    if not phrase:
+        return False
+    pattern = r"(?<!\w)" + re.escape(phrase) + r"(?!\w)"
+    return bool(re.search(pattern, text))
+
+
+def _calculate_match_details(user_msg_normalized: str, keywords: List[str]) -> Tuple[float, int]:
+    """
+    Calculate (best_score, best_specificity) between normalized user message
+    and normalized keywords.
+    - Full keyword match on word boundary -> score 1.0, specificity = len(kw)
+    - Partial match for multi-word keywords -> checks each word on word boundary (\b)
+      so e.g. 'viec lam backend' does not falsely match 'back end cv'.
+    """
+    if not keywords:
+        return 0.0, 0
+
+    best_score = 0.0
+    best_specificity = 0
+
+    for kw in keywords:
+        if not kw:
+            continue
+        if _contains_whole_phrase(user_msg_normalized, kw):
+            score = 1.0
+            specificity = len(kw)
+            if (score, specificity) > (best_score, best_specificity):
+                best_score = score
+                best_specificity = specificity
+        else:
+            kw_words = kw.split()
+            if len(kw_words) > 1:
+                matched_words = [
+                    w for w in kw_words
+                    if _contains_whole_phrase(user_msg_normalized, w)
+                ]
+                if matched_words:
+                    partial_score = (len(matched_words) / len(kw_words)) * 0.5
+                    specificity = sum(len(w) for w in matched_words)
+                    if (partial_score, specificity) > (best_score, best_specificity):
+                        best_score = partial_score
+                        best_specificity = specificity
+
+    return best_score, best_specificity
+
+
 def calculate_match_score(user_msg_normalized: str, keywords: List[str]) -> float:
     """
     Calculate match score between user message and keywords.
     Returns 0-1 score: 1.0 if any keyword fully matches, proportional for partial.
     """
-    if not keywords:
-        return 0.0
-
-    best_score = 0.0
-    for kw in keywords:
-        if kw in user_msg_normalized:
-            # Full keyword match
-            best_score = max(best_score, 1.0)
-        else:
-            # Partial match - check if keyword words appear in message
-            kw_words = kw.split()
-            if len(kw_words) > 1:
-                matched_words = sum(1 for w in kw_words if w in user_msg_normalized)
-                partial_score = matched_words / len(kw_words) * 0.5  # Max 0.5 for partial
-                best_score = max(best_score, partial_score)
-
-    return best_score
+    score, _ = _calculate_match_details(user_msg_normalized, keywords)
+    return score
 
 
 def find_best_match(user_message: str, threshold: float = 0.3) -> Optional[Dict]:
     """
     Find best matching knowledge entry for user message.
-    Returns the entry with highest score above threshold.
+    Returns the entry with highest score above threshold, breaking ties in favor
+    of the longest/most-specific matched keyword.
     """
     kb = load_knowledge_base()
     if not kb:
@@ -158,11 +191,16 @@ def find_best_match(user_message: str, threshold: float = 0.3) -> Optional[Dict]
 
     best_match = None
     best_score = 0.0
+    best_specificity = 0
 
     for entry in kb:
-        score = calculate_match_score(user_normalized, entry.get("_normalized_keywords", []))
-        if score > best_score and score >= threshold:
+        score, specificity = _calculate_match_details(
+            user_normalized,
+            entry.get("_normalized_keywords", [])
+        )
+        if score >= threshold and (score, specificity) > (best_score, best_specificity):
             best_score = score
+            best_specificity = specificity
             best_match = entry
 
     return best_match
@@ -175,17 +213,29 @@ def find_best_match(user_message: str, threshold: float = 0.3) -> Optional[Dict]
 def get_contextual_reply(user_id: int, user_message: str, base_reply: str) -> str:
     """
     Enhance reply with user context (skills, CV, recent activity).
+    Handles both List[str] and List[Dict] from get_user_skills / extracted_skills.
     """
     try:
-        # Get user skills
+        # Get user skills (returns List[str] in database.database, also support List[Dict])
         skills = get_user_skills(user_id)
-        skill_names = [s["skill_name"] for s in skills] if skills else []
+        skill_names: List[str] = []
+        if skills:
+            for s in skills:
+                if isinstance(s, str) and s.strip():
+                    skill_names.append(s.strip())
+                elif isinstance(s, dict) and s.get("skill_name"):
+                    skill_names.append(str(s["skill_name"]).strip())
 
         # Get latest CV
         cvs = get_user_cvs(user_id)
-        latest_cv_skills = []
+        latest_cv_skills: List[str] = []
         if cvs:
-            latest_cv_skills = cvs[0].get("extracted_skills", [])
+            raw_cv_skills = cvs[0].get("extracted_skills") or []
+            for s in raw_cv_skills:
+                if isinstance(s, str) and s.strip():
+                    latest_cv_skills.append(s.strip())
+                elif isinstance(s, dict) and s.get("skill_name"):
+                    latest_cv_skills.append(str(s["skill_name"]).strip())
 
         all_user_skills = list(set(skill_names + latest_cv_skills))
 
@@ -220,54 +270,114 @@ def get_contextual_reply(user_id: int, user_message: str, base_reply: str) -> st
     return base_reply
 
 
+def build_knowledge_response(
+    match: Dict,
+    user_message: str,
+    user_id: Optional[int] = None,
+) -> Dict:
+    """
+    Format a matched knowledge base entry into a structured chatbot response dict
+    containing 'reply', 'actions', and 'suggestions'.
+    """
+    reply = match["reply"]
+
+    if user_id:
+        reply = get_contextual_reply(user_id, user_message, reply)
+
+    # Gather follow-up suggestions from existing KB entries
+    follow_ups = match.get("follow_up", [])
+    kb = load_knowledge_base()
+    follow_up_texts: List[str] = []
+    if follow_ups:
+        for fu_id in follow_ups[:3]:
+            for entry in kb:
+                if entry["id"] == fu_id:
+                    label = entry["keywords"][0].title() if entry.get("keywords") else fu_id
+                    follow_up_texts.append(label)
+                    break
+
+        if follow_up_texts:
+            reply += f"\n\n💬 **Gợi ý tiếp:** {', '.join(follow_up_texts)}"
+
+    category = match.get("category", "general")
+    if category == "cv":
+        actions = [
+            {"label": "📄 Tải CV & Phân tích bằng AI", "url": "/cv/upload"},
+            {"label": "🔎 Tìm việc làm IT đang tuyển", "url": "/jobs/"},
+        ]
+    elif category in ("career_path", "learning", "portfolio", "tech_trends"):
+        actions = [
+            {"label": "🔎 Xem việc làm IT đang tuyển", "url": "/jobs/"},
+            {"label": "📄 Phân tích CV trên web", "url": "/cv/upload"},
+        ]
+    else:
+        actions = [
+            {"label": "🔎 Xem các vị trí đang tuyển", "url": "/jobs/"},
+        ]
+
+    suggestions = list(follow_up_texts)
+    default_extras = [
+        "Tìm việc làm IT đang tuyển",
+        "Việc làm Thực tập / Fresher",
+        "Đánh giá CV của tôi",
+        "Cách viết CV IT",
+    ]
+    for s in default_extras:
+        if len(suggestions) >= 4:
+            break
+        if s.lower() not in {x.lower() for x in suggestions}:
+            suggestions.append(s)
+
+    return {
+        "reply": reply,
+        "actions": actions,
+        "suggestions": suggestions[:4],
+    }
+
+
 # =========================================================
 # Public API
 # =========================================================
 
+def get_bot_response(
+    user_message: str,
+    user_id: Optional[int] = None,
+    context: Optional[Dict] = None,
+) -> Tuple[Dict, Dict]:
+    """
+    Main structured entry point: returns (result_dict, updated_context) where
+    result_dict contains 'reply', 'actions', and 'suggestions'.
+    """
+    ctx = dict(context) if isinstance(context, dict) else {}
+
+    if not user_message or not user_message.strip():
+        from ai.chatbot_engine import DEFAULT_SUGGESTIONS
+        return {
+            "reply": "Bạn chưa nhập tin nhắn. Hãy hỏi tôi về CV, tìm việc, phỏng vấn, hoặc lộ trình học tập nhé!",
+            "actions": [],
+            "suggestions": DEFAULT_SUGGESTIONS,
+        }, ctx
+
+    from ai.chatbot_engine import generate_chatbot_response
+    result, updated_context = generate_chatbot_response(
+        message=user_message,
+        user_id=user_id,
+        context=ctx,
+    )
+
+    return {
+        "reply": result.get("reply", ""),
+        "actions": result.get("actions", []),
+        "suggestions": result.get("suggestions", []),
+    }, updated_context
+
+
 def get_bot_reply(user_message: str, user_id: int = None) -> str:
     """
-    Main entry point: Get bot reply for user message.
+    Backward-compatible entry point returning only the reply text.
     """
-    if not user_message or not user_message.strip():
-        return "Bạn chưa nhập tin nhắn. Hãy hỏi tôi về CV, tìm việc, phỏng vấn, hoặc lộ trình học tập nhé!"
-
-    # Find matching knowledge
-    match = find_best_match(user_message)
-
-    if match:
-        reply = match["reply"]
-
-        # Add contextual info if user_id provided
-        if user_id:
-            reply = get_contextual_reply(user_id, user_message, reply)
-
-        # Add follow-up suggestions
-        follow_ups = match.get("follow_up", [])
-        if follow_ups:
-            kb = load_knowledge_base()
-            follow_up_texts = []
-            for fu_id in follow_ups[:3]:  # Limit to 3
-                for entry in kb:
-                    if entry["id"] == fu_id:
-                        # Create short label from first keyword
-                        label = entry["keywords"][0].title() if entry["keywords"] else fu_id
-                        follow_up_texts.append(label)
-                        break
-
-            if follow_up_texts:
-                reply += f"\n\n💬 **Gợi ý tiếp:** {', '.join(follow_up_texts)}"
-
-        return reply
-
-    # No match - fallback responses
-    fallbacks = [
-        "Tôi chưa hiểu câu hỏi. Bạn có thể thử hỏi về: viết CV, tìm việc IT, phỏng vấn kỹ thuật, lộ trình học Frontend/Backend/DevOps, đàm phán lương...",
-        "Xin lỗi, tôi không có thông tin cho câu hỏi này. Hãy thử: 'CV frontend template', 'học backend roadmap', 'phỏng vấn system design', 'đàm phán lương'...",
-        "Tôi chỉ hỗ trợ các chủ đề: CV, tìm việc, phỏng vấn, career path, skill roadmap, salary negotiation. Bạn muốn hỏi chủ đề nào?"
-    ]
-
-    import random
-    return random.choice(fallbacks)
+    result, _ = get_bot_response(user_message, user_id=user_id)
+    return result["reply"]
 
 
 def get_suggestions() -> List[str]:
@@ -305,16 +415,22 @@ def search_knowledge(query: str, limit: int = 5) -> List[Dict]:
 
     results = []
     for entry in kb:
-        score = calculate_match_score(query_norm, entry.get("_normalized_keywords", []))
+        score, specificity = _calculate_match_details(
+            query_norm,
+            entry.get("_normalized_keywords", [])
+        )
         if score > 0:
             results.append({
                 "id": entry["id"],
                 "category": entry.get("category", "general"),
                 "keywords": entry["keywords"][:3],
-                "score": score
+                "score": score,
+                "_specificity": specificity,
             })
 
-    results.sort(key=lambda x: x["score"], reverse=True)
+    results.sort(key=lambda x: (x["score"], x["_specificity"]), reverse=True)
+    for item in results:
+        item.pop("_specificity", None)
     return results[:limit]
 
 
@@ -332,9 +448,9 @@ if __name__ == "__main__":
     test_messages = [
         "viet cv frontend",
         "học backend roadmap",
+        "lộ trình học Machine Learning",
         "phỏng vấn system design",
         "đàm phán lương",
-        "tìm việc it",
         "xyz abc"
     ]
 

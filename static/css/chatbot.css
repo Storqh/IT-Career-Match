@@ -256,7 +256,15 @@
     flex-shrink: 0;
 }
 
-/* Close button - centered vertically with left group */
+/* Header action buttons (Reset + Close) */
+#careerChatbot .chatbot-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* Close & Reset buttons - centered vertically with left group */
 #careerChatbot .chatbot-close {
     display: grid;
     place-items: center;
@@ -270,10 +278,16 @@
 
     color: white;
     font-size: 16px;
+    transition: background var(--cb-transition-fast);
 }
 
 #careerChatbot .chatbot-close:hover {
     background: rgba(255, 255, 255, 0.23);
+}
+
+#careerChatbot .chatbot-close:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 /* MESSAGE AREA - Clean background, no gray border box */
@@ -404,6 +418,51 @@
 
 #careerChatbot .chatbot-bubble p:last-child {
     margin-bottom: 0;
+}
+
+#careerChatbot .chatbot-bubble-text {
+    white-space: pre-line !important;
+    overflow-wrap: anywhere;
+}
+
+#careerChatbot .chatbot-bubble-text strong {
+    display: inline;
+    margin: 0;
+    font-weight: 600;
+}
+
+/* Action links below bot replies */
+#careerChatbot .chatbot-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+    margin-top: 10px !important;
+    padding-top: 10px !important;
+    border-top: 1px dashed var(--cb-border) !important;
+}
+
+#careerChatbot .chatbot-action-link {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 6px 11px !important;
+    border-radius: 10px !important;
+    background: var(--cb-primary-lighter) !important;
+    color: var(--cb-primary-hover) !important;
+    border: 1px solid var(--cb-primary-light) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
+    line-height: 1.35 !important;
+    transition: background var(--cb-transition-fast), border-color var(--cb-transition-fast), color var(--cb-transition-fast) !important;
+}
+
+#careerChatbot .chatbot-action-link:hover,
+#careerChatbot .chatbot-action-link:focus-visible {
+    background: var(--cb-primary-light) !important;
+    border-color: var(--cb-primary) !important;
+    color: var(--cb-primary) !important;
+    outline: none;
 }
 
 /* User bubble - primary color, reversed radius */

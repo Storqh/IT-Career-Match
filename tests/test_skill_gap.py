@@ -360,7 +360,7 @@ class TestGetLatestCVSkills:
         ]
         mock_get_cursor.return_value.__enter__.return_value = mock_cur
 
-        skills, source = get_latest_cv_skills(1)
+        skills, source, _ = get_latest_cv_skills(1)
         assert skills == ["python", "sql", "django"]
         assert source == "cv"
 
@@ -379,7 +379,7 @@ class TestGetLatestCVSkills:
         ]
         mock_get_cursor.return_value.__enter__.return_value = mock_cur
 
-        skills, source = get_latest_cv_skills(1)
+        skills, source, _ = get_latest_cv_skills(1)
         assert skills == ["java", "spring"]
         assert source == "profile"
 

@@ -16,7 +16,7 @@ from ai.career_classifier import get_classifier
 from ai.skill_matcher import get_skill_matcher
 from ai.ranking import get_ranking_engine
 from database.connection_pool import get_cursor
-from database.database import create_recommendation, clear_user_recommendations
+import database.database as _db
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +168,7 @@ def get_all_active_jobs_with_data() -> List[Dict]:
     job_ids = [j["job_id"] for j in jobs]
     job_skills_map = {}
     if job_ids:
-        with get_cursor() as cur:
+        with _db.get_cursor() as cur:
             placeholders = ", ".join(["%s"] * len(job_ids))
             cur.execute(f"""
                 SELECT js.job_id, s.skill_name
@@ -257,20 +257,20 @@ def get_user_salary_preferences(user_id: int) -> tuple:
 def save_recommendations(user_id: int, recommendations: List[Dict]):
     """Save recommendations to database."""
     # Clear old recommendations first to avoid stale data when user uploads new CV
-    clear_user_recommendations(user_id)
+    _db.clear_user_recommendations(user_id)
 
     for rec in recommendations:
         # Extract summary string from explanation dict for DB storage
         explanation = rec.get("explanation")
         reason = explanation.get("summary", "") if isinstance(explanation, dict) else str(explanation) if explanation else ""
 
-        create_recommendation(
-            user_id=user_id,
-            job_id=rec["job_id"],
-            match_score=rec["match_score"],
-            skill_match=rec.get("skill_match", 0),
-            career_match=rec.get("career_match", False),
-            reason=reason,
+        _db.create_recommendation(
+            user_id,
+            rec["job_id"],
+            rec["match_score"],
+            rec.get("skill_match", 0),
+            rec.get("career_match", False),
+            reason,
         )
 
 
@@ -327,7 +327,7 @@ def recommend_jobs_for_user(user_id: int, top_k: int = 10) -> List[Dict]:
     job_ids = [job["job_id"] for job in ranked_jobs[:top_k]]
     job_skills_map = {}
     if job_ids:
-        with get_cursor() as cur:
+        with _db.get_cursor() as cur:
             placeholders = ", ".join(["%s"] * len(job_ids))
             cur.execute(f"""
                 SELECT js.job_id, s.skill_name, js.importance_level
@@ -398,15 +398,15 @@ def recommend_jobs_for_user(user_id: int, top_k: int = 10) -> List[Dict]:
 
         recommendations.append({
             "job_id": job["job_id"],
-            "title": job["title"],
-            "company": job["company"],
-            "location": job["location"],
-            "category": job["category"],
-            "job_type": job["job_type"],
-            "level": job["level"],
-            "salary_min": job["salary_min"],
-            "salary_max": job["salary_max"],
-            "description": job["description"],
+            "title": job.get("title", ""),
+            "company": job.get("company", ""),
+            "location": job.get("location", ""),
+            "category": job.get("category", ""),
+            "job_type": job.get("job_type", ""),
+            "level": job.get("level", ""),
+            "salary_min": job.get("salary_min"),
+            "salary_max": job.get("salary_max"),
+            "description": job.get("description", ""),
             "created_at": job.get("created_at"),
             "skills": job.get("skills", []),
             "similarity": job.get("ranking_signals", {}).get("tfidf_cosine", 0),
