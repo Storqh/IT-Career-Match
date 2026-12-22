@@ -7,6 +7,10 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).parent
 
+# Load .env so standalone scripts (seed, migrate...) also get env vars
+from dotenv import load_dotenv
+load_dotenv(BASE_DIR / ".env")
+
 
 class Config:
     """Base configuration class."""

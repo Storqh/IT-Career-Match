@@ -42,15 +42,28 @@
                 </div>
             </div>
 
-            <!-- Cụm bên phải: Nút đóng -->
-            <button
-                type="button"
-                id="chatbotClose"
-                class="chatbot-close"
-                aria-label="Đóng chatbot"
-            >
-                <i class="bi bi-x-lg"></i>
-            </button>
+            <!-- Cụm bên phải: Làm mới + Đóng -->
+            <div class="chatbot-header-actions">
+                <button
+                    type="button"
+                    id="chatbotReset"
+                    class="chatbot-close"
+                    title="Làm mới cuộc trò chuyện"
+                    aria-label="Làm mới cuộc trò chuyện"
+                >
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+
+                <button
+                    type="button"
+                    id="chatbotClose"
+                    class="chatbot-close"
+                    title="Đóng chatbot"
+                    aria-label="Đóng chatbot"
+                >
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
 
         </header>
 
@@ -73,7 +86,7 @@
                 <div class="chatbot-bubble">
                     <strong>Xin chào! 👋</strong>
                     <p>Mình là trợ lý hướng nghiệp của IT Career Match.</p>
-                    <p>Mình có thể hỗ trợ bạn về CV, kỹ năng IT, lộ trình học tập và định hướng nghề nghiệp.</p>
+                    <p>Mình có thể giúp bạn tìm việc làm IT đang tuyển theo ngành, kỹ năng, địa điểm, tra cứu mức lương thực tế, tìm vị trí Thực tập / Fresher và hỗ trợ đánh giá CV.</p>
                     <p>Bạn muốn tìm hiểu điều gì hôm nay?</p>
                 </div>
 
@@ -90,37 +103,37 @@
             <button
                 type="button"
                 class="chatbot-suggestion"
-                data-question="Cách viết CV IT"
+                data-question="Tìm việc làm Backend ở TP.HCM"
             >
-                <i class="bi bi-file-earmark-person"></i>
-                Viết CV IT
+                <i class="bi bi-search"></i>
+                Tìm việc Backend
             </button>
 
             <button
                 type="button"
                 class="chatbot-suggestion"
-                data-question="Lộ trình học Backend"
+                data-question="Mức lương ngành Backend bao nhiêu?"
             >
-                <i class="bi bi-code-slash"></i>
-                Học Backend
+                <i class="bi bi-cash-stack"></i>
+                Mức lương IT
             </button>
 
             <button
                 type="button"
                 class="chatbot-suggestion"
-                data-question="Lộ trình học Machine Learning"
+                data-question="Việc làm Thực tập / Fresher"
             >
-                <i class="bi bi-cpu"></i>
-                Học AI/ML
+                <i class="bi bi-mortarboard"></i>
+                Thực tập / Fresher
             </button>
 
             <button
                 type="button"
                 class="chatbot-suggestion"
-                data-question="Cách chuẩn bị phỏng vấn IT"
+                data-question="CV của tôi đang như thế nào?"
             >
-                <i class="bi bi-briefcase"></i>
-                Phỏng vấn IT
+                <i class="bi bi-file-earmark-check"></i>
+                Đánh giá CV
             </button>
 
         </div>

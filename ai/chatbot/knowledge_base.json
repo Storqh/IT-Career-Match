@@ -57,28 +57,35 @@
   },
   {
     "id": "skill_roadmap_frontend",
-    "keywords": ["roadmap frontend", "học frontend", "frontend path", "trở thành frontend", "frontend beginner"],
+    "keywords": ["roadmap frontend", "học frontend", "lộ trình frontend", "lộ trình học frontend", "frontend path", "trở thành frontend", "frontend beginner"],
     "reply": "**Frontend Developer Roadmap 2024:**\n\n**Phase 1 - Foundation (2-3 tháng):**\n- HTML5, CSS3 (Flexbox, Grid, Animations, Responsive)\n- JavaScript ES6+ (Async/await, Modules, DOM, Events)\n- TypeScript (Types, Interfaces, Generics, Utility types)\n- Git/GitHub, VS Code, Chrome DevTools\n\n**Phase 2 - Framework (3-4 tháng):**\n- React (Hooks, Context, Redux Toolkit/Zustand, React Query/TanStack Query)\n- Next.js 14+ (App Router, Server Components, SSR/SSG/ISR)\n- Testing: Jest, React Testing Library, Cypress/Playwright\n\n**Phase 3 - Advanced (ongoing):**\n- Performance: Bundle analysis, Code splitting, Web Vitals\n- Architecture: Micro-frontends, Module Federation, Monorepo (Turborepo/Nx)\n- Design Systems: Storybook, Tailwind, Radix UI, shadcn/ui\n- Full-stack: tRPC, GraphQL, Next.js API Routes, Database (Prisma/Drizzle)\n\n**Projects để build:** Todo App → E-commerce → Dashboard → Real-time Chat → SaaS boilerplate",
     "category": "career_path",
     "follow_up": ["frontend_projects", "react_advanced_patterns", "nextjs_deep_dive"]
   },
   {
     "id": "skill_roadmap_backend",
-    "keywords": ["roadmap backend", "học backend", "backend path", "trở thành backend", "backend beginner"],
+    "keywords": ["roadmap backend", "học backend", "lộ trình backend", "lộ trình học backend", "backend path", "trở thành backend", "backend beginner"],
     "reply": "**Backend Developer Roadmap 2024:**\n\n**Phase 1 - Foundation (2-3 tháng):**\n- Ngôn ngữ: Go / Python / Node.js / Java (chọn 1)\n- CS Basics: OS, Networking (HTTP/TCP/IP), Database (SQL, Index, Transaction)\n- Linux CLI, Git, Docker basics\n\n**Phase 2 - Core Backend (3-4 tháng):**\n- Framework: Gin/Echo, FastAPI/Django, Spring Boot, NestJS\n- Database: PostgreSQL (Advanced), Redis, MongoDB\n- API: REST (OpenAPI/Swagger), GraphQL, gRPC\n- Auth: JWT, OAuth2, Session, RBAC\n- Testing: Unit, Integration, Contract testing\n\n**Phase 3 - Distributed Systems (ongoing):**\n- Message Queue: Kafka, RabbitMQ, NATS\n- Microservices: Service discovery, Config management, Circuit breaker\n- Observability: Prometheus, Grafana, Jaeger, ELK\n- CI/CD: GitHub Actions, GitLab CI, ArgoCD\n- Cloud: AWS/GCP/Azure (1 provider sâu)\n- Security: OWASP Top 10, Rate limiting, Encryption\n\n**Projects:** CRUD API → Auth Service → E-commerce Backend → Microservices Demo → System Design Case Study",
     "category": "career_path",
     "follow_up": ["golang_backend", "python_fastapi", "nodejs_nestjs", "java_springboot"]
   },
   {
     "id": "skill_roadmap_devops",
-    "keywords": ["roadmap devops", "học devops", "devops path", "trở thành devops", "sre roadmap"],
+    "keywords": ["roadmap devops", "học devops", "lộ trình devops", "lộ trình học devops", "devops path", "trở thành devops", "sre roadmap"],
     "reply": "**DevOps / SRE Roadmap 2024:**\n\n**Phase 1 - Linux & Scripting (1-2 tháng):**\n- Linux: File system, Permissions, Process, Networking, Systemd, Shell scripting\n- Python/Go cho automation scripts\n- Git: Branching strategy, Conventional commits\n\n**Phase 2 - Container & Orchestration (2-3 tháng):**\n- Docker: Multi-stage builds, BuildKit, Security scanning (Trivy)\n- Kubernetes: Pods, Deployments, Services, Ingress, ConfigMap/Secret, HPA, Operators\n- Helm, Kustomize, ArgoCD (GitOps)\n\n**Phase 3 - Cloud & IaC (2-3 tháng):**\n- Cloud provider: AWS (EC2, VPC, RDS, EKS, S3, IAM, CloudWatch)\n- Terraform: Modules, State management, Workspaces\n- CI/CD: GitHub Actions/GitLab CI - Pipelines, Environments, Secrets\n\n**Phase 4 - Observability & Platform (ongoing):**\n- Monitoring: Prometheus, Grafana, Alertmanager\n- Logging: Loki, ELK/EFK\n- Tracing: Jaeger, Tempo\n- Platform Engineering: Backstage, Internal Developer Platform\n- Security: Policy as Code (OPA), Supply chain security (SLSA, Cosign)\n\n**Certifications**: CKAD → CKA → CKS → AWS Solutions Architect / GCP Cloud Engineer",
     "category": "career_path",
     "follow_up": ["kubernetes_deep_dive", "terraform_best_practices", "gitops_workflow"]
   },
   {
+    "id": "skill_roadmap_ai_ml",
+    "keywords": ["roadmap ai", "roadmap ml", "roadmap machine learning", "lộ trình học machine learning", "lộ trình machine learning", "lộ trình học ai", "lộ trình ai/ml", "lộ trình học ai/ml", "học machine learning", "học ai/ml", "học ai", "học ml", "học deep learning", "trở thành ai engineer", "ai/ml path", "machine learning path"],
+    "reply": "**AI / Machine Learning Engineer Roadmap:**\n\n**Phase 1 - Nền tảng Toán & Python (2-3 tháng):**\n- Python: NumPy, Pandas, Matplotlib, Seaborn, OOP, Virtual Environments\n- Toán cho ML: Đại số tuyến tính, Xác suất thống kê, Giải tích (đạo hàm, gradient)\n- SQL & xử lý dữ liệu: Data Cleaning, EDA, Feature Engineering\n\n**Phase 2 - Machine Learning cơ bản (2-3 tháng):**\n- Scikit-learn: Regression, Classification, Clustering, Decision Trees, Random Forest, XGBoost/LightGBM\n- Đánh giá mô hình: Cross-validation, Precision/Recall/F1, ROC-AUC, Bias-Variance tradeoff\n- Thực hành trên Kaggle datasets & xây dựng pipeline end-to-end\n\n**Phase 3 - Deep Learning & Chuyên sâu (3-4 tháng):**\n- PyTorch hoặc TensorFlow/Keras: Neural Networks, CNN (Computer Vision), RNN/Transformers (NLP)\n- Hugging Face, Fine-tuning Pretrained Models, LLM & RAG (LangChain/LlamaIndex, Vector DB)\n\n**Phase 4 - MLOps & Production (ongoing):**\n- Model Serving: FastAPI, Docker, ONNX, Triton\n- Experiment Tracking & Pipelines: MLflow, Weights & Biases, Airflow\n- Cloud AI: AWS SageMaker / GCP Vertex AI / Azure ML\n\n**Projects để build:** House Price Prediction → Sentiment Analysis NLP → Image Classification (CNN) → Chatbot RAG với LLM deploy bằng FastAPI + Docker",
+    "category": "career_path",
+    "follow_up": ["learning_resources", "portfolio_projects", "tech_trends_2024"]
+  },
+  {
     "id": "salary_negotiation",
-    "keywords": ["negotiation", "đàm phán lương", "salary", "mức lương", "lương it", "raise salary", "tăng lương"],
+    "keywords": ["negotiation", "đàm phán lương", "thương lượng lương", "deal lương", "salary", "mức lương", "lương it", "raise salary", "tăng lương", "xin tăng lương"],
     "reply": "**Đàm phán lương IT hiệu quả:**\n\n**Trước khi đàm phán:**\n- Research market rate: Glassdoor, Levels.fyi, NodeFlair, VietnamWorks Salary Guide\n- Biết giá trị của mình: Years of experience, Tech stack depth, Domain knowledge, Soft skills\n- Chuẩn bị số liệu: Current package, Expected range (min - target - stretch)\n\n**Khi nhận offer:**\n1. **Đừng nói yes ngay**: \"Cảm ơn, cho tôi 2-3 ngày xem xét\"\n2. **Counter offer**: Nêu số liệu market, value bạn mang lại\n3. **Negotiate package toàn diện**: Base + Bonus + Equity + Benefits (WFH, learning budget, insurance, leave)\n\n**Scripts:**\n- \"Dựa trên research market cho vị trí này tại [city] với [years] năm kinh nghiệm [tech stack], range là X-Y. Với background của em, em mong đợi Z.\"\n- \"Em rất hứng thú với role này. Base salary em mong đợi là Z. Có flexibility về signing bonus hoặc equity không?\"\n\n**Lưu ý**: Junior ít leverage hơn → focus learning/growth. Senior/Lead → focus impact/leadership.",
     "category": "career_growth",
     "follow_up": ["career_growth_strategy", "performance_review_prep", "job_hopping_vs_loyalty"]

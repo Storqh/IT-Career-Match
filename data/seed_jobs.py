@@ -1,5 +1,9 @@
 import random
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from database.database import get_connection
 
@@ -401,7 +405,8 @@ def create_job(title, category, config, index):
 
 def seed_jobs():
 
-    connection = get_connection()
+    _conn_ctx = get_connection()
+    connection = _conn_ctx.__enter__()
 
     try:
         # Xóa riêng dữ liệu demo do script này tạo.
@@ -499,10 +504,15 @@ def seed_jobs():
         print("Demo jobs inserted:", inserted)
         print("Total jobs in database:", total_jobs["total"])
 
+        connection.commit()
         print("\nSeed jobs thành công!")
 
+    except Exception:
+        connection.rollback()
+        raise
+
     finally:
-        connection.close()
+        _conn_ctx.__exit__(None, None, None)
 
 
 if __name__ == "__main__":
